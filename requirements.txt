@@ -1,0 +1,4 @@
+# Pinned properly when Stage 1 starts; listed unpinned until then.
+MetaTrader5        # Windows-only - see control/open-questions.md on hosting
+APScheduler
+requests

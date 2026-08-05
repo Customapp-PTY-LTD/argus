@@ -1,0 +1,66 @@
+# Stage gates
+
+Each stage has an entry gate (what must be true to start) and an exit gate (what must be proven to move on). A stage is not "done" because its code exists - it is done when the exit gate passes honestly.
+
+---
+
+## Stage 1 - MT5 demo connection
+
+**Entry:**
+- [ ] Broker chosen and MT5 demo account opened
+- [ ] Decided where the MT5 terminal + backend run (terminal must stay running)
+
+**Exit:**
+- [ ] Python pulls live price data from the demo account
+- [ ] A manual test trade placed and closed from Python, end to end
+- [ ] Connection recovery understood (what happens when the terminal restarts)
+
+## Stage 2 - News/sentiment pipeline (standalone)
+
+**Entry:**
+- [ ] News source(s) chosen (cost, latency, coverage compared in decision log)
+
+**Exit:**
+- [ ] Headlines flow through sentiment scoring on a schedule
+- [ ] Scores logged to SQLite with timestamps - zero trading code involved
+- [ ] At least 2 weeks of sentiment history accumulated for Stage 3
+
+## Stage 3 - Backtesting
+
+**Entry:**
+- [ ] Historical price data for target instruments obtained
+- [ ] Sentiment history from Stage 2 available
+
+**Exit:**
+- [ ] Backtest answers: did sentiment signals predict price moves?
+- [ ] Result written up honestly in the decision log - including "no edge found" if so
+- [ ] GATE: no Stage 4 work until a defensible edge is shown here
+
+## Stage 4 - Decision engine + paper trading
+
+**Entry:**
+- [ ] Stage 3 showed a defensible edge
+
+**Exit:**
+- [ ] Buy/sell/hold logic combines sentiment + technicals
+- [ ] Risk management live: position sizing, SL/TP, max daily loss
+- [ ] Trades execute on the demo account with full reasoning logged per trade
+
+## Stage 5 - WhatsApp control layer
+
+**Entry:**
+- [ ] Stage 4 running on demo
+
+**Exit:**
+- [ ] Commands work: `status`, `pause`/`resume`, `explain <trade>`, `set risk <%>`, `report`
+- [ ] Outbound notifications: trade opened/closed, daily summary, unusual news flagged
+
+## Stage 6 - Offline retraining loop
+
+**Exit:**
+- [ ] Periodic review process for logged trades exists
+- [ ] Retrained logic is re-backtested before deployment - still demo only
+
+## Stage 7 - Go-live decision point
+
+Out of scope for this build plan. A separate, deliberate decision after sustained honest demo performance - not a stage to drift into.
