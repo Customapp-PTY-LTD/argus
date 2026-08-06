@@ -69,6 +69,8 @@
 .ag-brain-indicators .v { color: var(--ag-text); text-align: right; }
 
 .ag-brain-note { font-family: var(--ag-font-mono); font-size: 0.72rem; color: var(--ag-long); }
+.ag-help { color: var(--ag-text-faint); font-size: 0.68rem; cursor: help; }
+[title] > .form-label { cursor: help; }
 .ag-brain-hint { font-size: 0.78rem; color: var(--ag-text-faint); margin: 0; }
 .ag-brain-accuracy {
     margin-left: auto;
