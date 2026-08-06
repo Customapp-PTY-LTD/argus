@@ -137,3 +137,8 @@ Every meaningful decision, newest first. Format: date, decision, reasoning, alte
 
 - **Decision:** The day-1 "close everything at the US bell" instruction is retired. Positions now ride on the bot's own exit discipline (broker-side SL/TP, horizon reviews, conviction extensions, kill switch). User's correction arrived moments after the day-1 close-out executed (US500m +0.07, USTECm -4.18) - logged honestly.
 - **Why:** The sweep-adopted configuration is a position trader (15m bars, 6h horizons, up to 18h at the extension cap). Its out-of-sample edge (+11.96%, 54.7% wins over 8 years) comes precisely from holding through sessions; a forced bell-close amputates the winners it was selected for.
+
+## 2026-08-07 - Book knowledge enters as hypotheses, never on authority
+
+- **Decision:** docs/knowledge.md is the knowledge base: the public trading canon (Murphy, Elder, Wilder, Wyckoff, Van Tharp, Douglas) distilled into rules - ten already implemented and earning grades, seven queued as sweep candidates (Triple-Screen higher-timeframe veto, ATR-scaled exits, double tops, volume confirmation, RSI divergence, time-of-day gates, equity-fraction sizing). Every candidate must survive walk-forward validation before it touches the live bot.
+- **Why:** "Include books" the honest way - a bot can't read prose, and even classic teachings are hypotheses until the archive grades them. This also gives future sweeps a principled backlog instead of random knob-turning.
