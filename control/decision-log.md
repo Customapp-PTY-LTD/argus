@@ -132,3 +132,8 @@ Every meaningful decision, newest first. Format: date, decision, reasoning, alte
 - **First honest verdicts (this week, 3 indices, ~4,900 bars each):** at the live 5m horizon - 580 opinions, 49% accuracy, 404 sim trades, 36% wins, -5.0% net: NO EDGE. Horizon sweep on identical data: 5m 50%/-4.57%, 15m 52%/-1.31%, 30m 53%/-0.38%, 60m 57%/+3.71% with 60% accuracy at conviction >=0.65. The trend model's edge exists and lives at longer horizons; 5m churned against the spread.
 - **Adopted (argus deciding its strongest configuration, per user):** horizon 60m, cooldown 30m, threshold 0.60; weights equalized at 0.25 pending stronger per-indicator evidence. All applied to live settings and logged as decisions.
 - **Why this order was wrong and is now right:** the plan always said backtest before trading; the paper pilot ran first as a logged gate override. The harness now exists - future config changes get replayed before they get traded.
+
+## 2026-08-07 - Positions ride through the close (day-1 bell close-out retired)
+
+- **Decision:** The day-1 "close everything at the US bell" instruction is retired. Positions now ride on the bot's own exit discipline (broker-side SL/TP, horizon reviews, conviction extensions, kill switch). User's correction arrived moments after the day-1 close-out executed (US500m +0.07, USTECm -4.18) - logged honestly.
+- **Why:** The sweep-adopted configuration is a position trader (15m bars, 6h horizons, up to 18h at the extension cap). Its out-of-sample edge (+11.96%, 54.7% wins over 8 years) comes precisely from holding through sessions; a forced bell-close amputates the winners it was selected for.

@@ -54,21 +54,30 @@ function renderTradeSummary(trades, status) {
         const avgHold = closed.reduce((sum, t) => sum + t.holdHours, 0) / closed.length;
         const currency = closed[0].currency;
 
-        // Success rate when winning, failure rate (red) when losing — the
-        // raw counts ride underneath so a thin sample can't mislead.
+        // Profitability leads — win rate is NOT profit. A trend follower
+        // can lose most trades and still bank money when the wins outsize
+        // the losses. Headline = payoff ratio (gross wins ÷ gross losses,
+        // >1 means the book makes money); win rate rides underneath.
         const rateLabel = document.getElementById('agTradeRateLabel');
         const losses = closed.length - wins;
         const winPct = Math.round((wins / closed.length) * 100);
-        if (winPct >= 50) {
-            if (rateLabel) rateLabel.textContent = 'Success rate · closed';
-            set('agTradeWinRate', winPct + '%', winPct > 50 ? 1 : 0);
-        } else {
-            if (rateLabel) rateLabel.textContent = 'Failure rate · closed';
-            set('agTradeWinRate', (100 - winPct) + '%', -1);
-        }
+        const grossWin = closed.filter(t => t.pnl > 0)
+            .reduce((s, t) => s + t.pnl, 0);
+        const grossLoss = Math.abs(closed.filter(t => t.pnl < 0)
+            .reduce((s, t) => s + t.pnl, 0));
+        const profitable = grossWin > grossLoss;
+        const pf = grossLoss > 0 ? (grossWin / grossLoss) : (grossWin > 0 ? null : 0);
+        if (rateLabel) rateLabel.textContent = 'Edge · closed trades';
+        set('agTradeWinRate',
+            (profitable ? 'profitable' : 'unprofitable') +
+            (pf !== null ? ' · ' + pf.toFixed(2) + '×' : ''),
+            profitable ? 1 : -1);
+        const avgWin = wins ? grossWin / wins : 0;
+        const avgLoss = losses ? grossLoss / losses : 0;
         set('agTradeRateMeta',
-            wins + (wins === 1 ? ' win' : ' wins') + ' · ' +
-            losses + (losses === 1 ? ' loss' : ' losses'));
+            winPct + '% wins (' + wins + 'W · ' + losses + 'L) · avg win ' +
+            dataFunctions.formatMoney(avgWin, currency) + ' vs loss ' +
+            dataFunctions.formatMoney(avgLoss, currency));
         set('agTradeAvgHold', avgHold < 1
             ? Math.round(avgHold * 60) + 'm'
             : avgHold.toFixed(1) + 'h');
