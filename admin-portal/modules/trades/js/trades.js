@@ -38,16 +38,24 @@ function renderTradeSummary(trades) {
         const avgHold = closed.reduce((sum, t) => sum + t.holdHours, 0) / closed.length;
         const currency = closed[0].currency;
 
-        // A losing record shows itself as a loss rate — no hiding behind
-        // a sub-50 "win rate".
-        const winPct = Math.round((wins / closed.length) * 100);
+        // A losing record shows itself as a loss rate — no hiding behind a
+        // sub-50 "win rate". But percentages lie on tiny samples ("100%
+        // loss rate" on one trade), so under 5 closed trades the tile shows
+        // the raw record instead.
         const rateLabel = document.getElementById('agTradeRateLabel');
-        if (winPct < 50) {
-            if (rateLabel) rateLabel.textContent = 'Loss rate · closed';
-            set('agTradeWinRate', (100 - winPct) + '%', -1);
+        if (closed.length < 5) {
+            if (rateLabel) rateLabel.textContent = 'Record · closed';
+            set('agTradeWinRate', wins + 'W · ' + (closed.length - wins) + 'L',
+                wins > closed.length - wins ? 1 : (wins < closed.length - wins ? -1 : 0));
         } else {
-            if (rateLabel) rateLabel.textContent = 'Win rate · closed';
-            set('agTradeWinRate', winPct + '%', winPct > 50 ? 1 : 0);
+            const winPct = Math.round((wins / closed.length) * 100);
+            if (winPct < 50) {
+                if (rateLabel) rateLabel.textContent = 'Loss rate · closed';
+                set('agTradeWinRate', (100 - winPct) + '%', -1);
+            } else {
+                if (rateLabel) rateLabel.textContent = 'Win rate · closed';
+                set('agTradeWinRate', winPct + '%', winPct > 50 ? 1 : 0);
+            }
         }
         set('agTradeNetPnl', dataFunctions.formatSignedMoney(netPnl, currency), netPnl);
         set('agTradeAvgHold', avgHold < 1
