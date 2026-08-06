@@ -348,6 +348,12 @@ class Runner:
                     print(f"  {_utc_now()}  state={state}")
                 except (SupabaseError, BrokerError) as e:
                     print(f"  cycle error: {e}")
+                except Exception as e:
+                    # A transient SDK/network failure must never kill the
+                    # watch — log it, keep the heartbeat, try next cycle.
+                    # (launchd would respawn us, but a crash also wipes
+                    # in-memory state like the extension tracker.)
+                    print(f"  cycle error ({type(e).__name__}): {e}")
                 for _ in range(self._interval * 4):
                     if self._stopping:
                         break
