@@ -384,8 +384,10 @@ async function hydrateDashPositions() {
     const esc = dataFunctions.escapeHtml;
 
     if (!positions.length) {
-        // Empty is a decision, not an absence — say why.
+        // Empty is a decision, not an absence — say why, and offer the
+        // human the override right here.
         let why = 'awaiting broker connection.';
+        let overrides = '';
         if (rules && rules.killSwitch) {
             why = 'the kill switch is engaged — argus will not open anything until it is released.';
         } else if (rules && !rules.pilotEnabled) {
@@ -395,10 +397,34 @@ async function hydrateDashPositions() {
                 s.symbol + ' ' + (s.score >= 0 ? '+' : '') + s.score.toFixed(2)).join(' · ');
             why = 'every conviction is below the ±' + rules.pilotMinScore.toFixed(2) +
                 ' trade threshold (' + list + '). Argus opens a position at the next ' +
-                'signal that clears it.';
+                'signal that clears it — or override below.';
+            overrides = states
+                .filter(s => Math.abs(s.score) >= 0.05)
+                .map(s => {
+                    const side = s.score >= 0 ? 'long' : 'short';
+                    return `<button type="button" class="ag-override-btn" data-symbol="${esc(s.symbol)}"
+                                    data-side="${side}"
+                                    title="Overrule the threshold: argus trades this at minimum size with stops, target and time discipline">
+                                ${esc(s.symbol)} — ${side} @ ${(s.score >= 0 ? '+' : '') + s.score.toFixed(2)}
+                            </button>`;
+                }).join('');
         }
         listEl.innerHTML = '<div class="ag-empty"><i class="fas fa-moon"></i>' +
-            'No open positions — ' + esc(why) + '</div>';
+            'No open positions — ' + esc(why) +
+            (overrides ? '<div>' + overrides + '</div>' : '') + '</div>';
+
+        if (!listEl.dataset.overrideWired) {
+            listEl.dataset.overrideWired = '1';
+            listEl.addEventListener('click', async (e) => {
+                const btn = e.target.closest('.ag-override-btn');
+                if (!btn) return;
+                btn.disabled = true;
+                const r = await dataFunctions.requestOverride(btn.dataset.symbol, btn.dataset.side);
+                btn.textContent = r.success
+                    ? 'filed — argus executes within ~20s'
+                    : 'failed: ' + r.error;
+            });
+        }
         return;
     }
 
