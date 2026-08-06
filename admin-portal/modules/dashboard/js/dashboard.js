@@ -376,11 +376,29 @@ async function hydrateDashPositions() {
     const listEl = document.getElementById('agPositionsList');
     if (!listEl) return;
 
-    const positions = await dataFunctions.getOpenPositions();
+    const [positions, states, rules] = await Promise.all([
+        dataFunctions.getOpenPositions(),
+        dataFunctions.getBrainState(),
+        dataFunctions.getRiskSettings()
+    ]);
     const esc = dataFunctions.escapeHtml;
 
     if (!positions.length) {
-        listEl.innerHTML = '<div class="ag-empty"><i class="fas fa-moon"></i>The watchman waits — no open positions.</div>';
+        // Empty is a decision, not an absence — say why.
+        let why = 'awaiting broker connection.';
+        if (rules && rules.killSwitch) {
+            why = 'the kill switch is engaged — argus will not open anything until it is released.';
+        } else if (rules && !rules.pilotEnabled) {
+            why = 'the pilot is off — argus only trades when commanded.';
+        } else if (rules && states.length) {
+            const list = states.map(s =>
+                s.symbol + ' ' + (s.score >= 0 ? '+' : '') + s.score.toFixed(2)).join(' · ');
+            why = 'every conviction is below the ±' + rules.pilotMinScore.toFixed(2) +
+                ' trade threshold (' + list + '). Argus opens a position at the next ' +
+                'signal that clears it.';
+        }
+        listEl.innerHTML = '<div class="ag-empty"><i class="fas fa-moon"></i>' +
+            'No open positions — ' + esc(why) + '</div>';
         return;
     }
 
