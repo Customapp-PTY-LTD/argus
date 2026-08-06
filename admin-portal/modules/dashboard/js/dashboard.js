@@ -151,8 +151,15 @@ async function hydrateDashStrip() {
 }
 
 async function hydrateDashStats() {
-    const acc = await dataFunctions.getAccountSummary();
-    const positions = await dataFunctions.getOpenPositions();
+    const [acc, positions, status, trades] = await Promise.all([
+        dataFunctions.getAccountSummary(),
+        dataFunctions.getOpenPositions(),
+        dataFunctions.getBotStatus(),
+        dataFunctions.getTrades({ limit: 100 })
+    ]);
+    const syncedAt = status && status.lastHeartbeat
+        ? 'synced ' + dataFunctions.formatClock(status.lastHeartbeat)
+        : '';
 
     const setValue = (id, text, signedValue) => {
         const el = document.getElementById(id);
@@ -176,11 +183,22 @@ async function hydrateDashStats() {
         setMeta('agStatBalance', 'awaiting broker connection (Stage 1)');
         setMeta('agStatMargin', 'awaiting broker connection');
     } else {
+        // Open P&L comes from the SAME rows the positions panel and trades
+        // page read — one source of truth, one timestamp. The snapshot
+        // feeds only equity/balance.
+        const currency = positions.length ? positions[0].currency : acc.currency;
+        const floating = positions.reduce((sum, p) => sum + p.pnl, 0);
+        const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+        const realizedToday = trades
+            .filter(t => t.closedAt && t.closedAt >= todayStart.getTime())
+            .reduce((sum, t) => sum + t.pnl, 0);
+        const todayPnl = realizedToday + floating;
+
         setValue('agStatEquity', dataFunctions.formatMoney(acc.equity, acc.currency));
-        setValue('agStatOpenPnl', dataFunctions.formatSignedMoney(acc.openPnl, acc.currency), acc.openPnl);
-        setValue('agStatTodayPnl', dataFunctions.formatSignedMoney(acc.todayPnl, acc.currency), acc.todayPnl);
+        setValue('agStatOpenPnl', dataFunctions.formatSignedMoney(floating, currency), floating);
+        setValue('agStatTodayPnl', dataFunctions.formatSignedMoney(todayPnl, currency), todayPnl);
         setMeta('agStatBalance', 'balance ' + dataFunctions.formatMoney(acc.balance, acc.currency));
-        setMeta('agStatMargin', 'margin used ' + dataFunctions.formatMoney(acc.marginUsed, acc.currency));
+        setMeta('agStatMargin', syncedAt || ('margin used ' + dataFunctions.formatMoney(acc.marginUsed, acc.currency)));
     }
 
     setValue('agStatPositions', String(positions.length));

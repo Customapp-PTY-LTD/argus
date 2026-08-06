@@ -6,12 +6,15 @@
  */
 
 async function initializeTrades() {
-    const trades = await dataFunctions.getTrades({});
-    renderTradeSummary(trades);
+    const [trades, status] = await Promise.all([
+        dataFunctions.getTrades({}),
+        dataFunctions.getBotStatus()
+    ]);
+    renderTradeSummary(trades, status);
     renderTradesTable(trades);
 }
 
-function renderTradeSummary(trades) {
+function renderTradeSummary(trades, status) {
     const set = (id, text, signedValue) => {
         const el = document.getElementById(id);
         if (!el) return;
@@ -65,11 +68,14 @@ function renderTradeSummary(trades) {
 
     const floatEl = document.getElementById('agTradeNetMeta');
     if (floatEl) {
+        const syncNote = status && status.lastHeartbeat
+            ? ' · synced ' + dataFunctions.formatClock(status.lastHeartbeat)
+            : '';
         floatEl.innerHTML = open.length
             ? dataFunctions.escapeHtml(
                 dataFunctions.formatSignedMoney(
                     open.reduce((sum, t) => sum + t.pnl, 0), open[0].currency)
-                + ' floating on open positions')
+                + ' floating' + syncNote)
             : '&nbsp;';
     }
 }
