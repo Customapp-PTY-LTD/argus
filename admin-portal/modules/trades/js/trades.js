@@ -48,24 +48,15 @@ function renderTradeSummary(trades, status) {
         const avgHold = closed.reduce((sum, t) => sum + t.holdHours, 0) / closed.length;
         const currency = closed[0].currency;
 
-        // A losing record shows itself plainly — no hiding behind a sub-50
-        // "win rate". And percentages lie on tiny samples ("100% loss rate"
-        // on one trade), so under 5 closed trades the tile speaks in plain
-        // counts instead.
+        // Plain counts, always — no ratios or percentages (user's call:
+        // counts don't lie on small samples and don't obscure on large ones).
         const rateLabel = document.getElementById('agTradeRateLabel');
         if (rateLabel) rateLabel.textContent = 'Performance · closed';
         const losses = closed.length - wins;
-        if (closed.length < 5) {
-            set('agTradeWinRate',
-                wins + (wins === 1 ? ' win' : ' wins') + ' · ' +
-                losses + (losses === 1 ? ' loss' : ' losses'),
-                wins > losses ? 1 : (wins < losses ? -1 : 0));
-        } else {
-            const winPct = Math.round((wins / closed.length) * 100);
-            set('agTradeWinRate',
-                winPct >= 50 ? winPct + '% wins' : (100 - winPct) + '% losses',
-                winPct > 50 ? 1 : (winPct < 50 ? -1 : 0));
-        }
+        set('agTradeWinRate',
+            wins + (wins === 1 ? ' win' : ' wins') + ' · ' +
+            losses + (losses === 1 ? ' loss' : ' losses'),
+            wins > losses ? 1 : (wins < losses ? -1 : 0));
         set('agTradeAvgHold', avgHold < 1
             ? Math.round(avgHold * 60) + 'm'
             : avgHold.toFixed(1) + 'h');
