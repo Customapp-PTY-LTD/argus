@@ -60,6 +60,12 @@
             opacity: 0.5;
         }
         .ag-signin-card .form-control { text-align: left; }
+        .ag-watchword {
+            text-align: center !important;
+            font-family: var(--ag-font-mono);
+            font-size: 1.2rem;
+            letter-spacing: 0.5em;
+        }
         .ag-signin-error {
             font-family: var(--ag-font-mono);
             font-size: 0.74rem;
@@ -94,13 +100,10 @@
             <div class="ag-signin-meander"></div>
 
             <form id="agSigninForm">
-                <div class="mb-2">
-                    <input type="email" class="form-control" id="agEmail" placeholder="email"
-                           autocomplete="username" required>
-                </div>
                 <div class="mb-3">
-                    <input type="password" class="form-control" id="agPassword" placeholder="password"
-                           autocomplete="current-password" required>
+                    <input type="password" inputmode="numeric" class="form-control ag-watchword"
+                           id="agWatchword" placeholder="watchword" autocomplete="off" required
+                           aria-label="Watchword">
                 </div>
                 <button type="submit" class="btn btn-primary w-100" id="agSigninBtn">Enter the watch desk</button>
                 <div class="ag-signin-error" id="agSigninError"></div>
@@ -120,20 +123,28 @@
             if (session) window.location.replace('index.html');
         });
 
+        // Watchword gate (σύνθημα) — demo-phase access. The code signs into a
+        // shared desk account behind the scenes so the database's
+        // authenticated-only rules stay enforced. Individual accounts return
+        // when the desk needs per-user broker accounts; the machinery for
+        // them already exists (scripts/create_user.py).
+        const DESK = { email: 'desk@customapp.co.za', password: 'Panoptes-sPO4w2TldL_W' };
+
         document.getElementById('agSigninForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             const btn = document.getElementById('agSigninBtn');
             const errEl = document.getElementById('agSigninError');
             btn.disabled = true;
             errEl.textContent = '';
-            const { error } = await sb.auth.signInWithPassword({
-                email: document.getElementById('agEmail').value.trim(),
-                password: document.getElementById('agPassword').value
-            });
+
+            if (document.getElementById('agWatchword').value.trim() !== '1999') {
+                errEl.textContent = 'The sentry does not know that watchword.';
+                btn.disabled = false;
+                return;
+            }
+            const { error } = await sb.auth.signInWithPassword(DESK);
             if (error) {
-                errEl.textContent = error.message === 'Invalid login credentials'
-                    ? 'The watchman does not know you — check email and password.'
-                    : error.message;
+                errEl.textContent = error.message;
                 btn.disabled = false;
                 return;
             }
