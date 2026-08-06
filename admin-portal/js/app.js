@@ -6,6 +6,26 @@ $(document).ready(async function () {
     ThemeManager.init();
     dataFunctions.init();
 
+    // Authoritative auth gate (pre-paint script already caught the obvious
+    // case): no live session → signin. Also react to sign-outs elsewhere.
+    const sb = dataFunctions.getSupabase();
+    if (sb) {
+        const { data: { session } } = await sb.auth.getSession();
+        if (!session) {
+            window.location.replace('signin.html');
+            return;
+        }
+        sb.auth.onAuthStateChange((event) => {
+            if (event === 'SIGNED_OUT') window.location.replace('signin.html');
+        });
+    }
+    const signOutBtn = document.getElementById('agSignOut');
+    if (signOutBtn && sb) {
+        signOutBtn.addEventListener('click', async () => {
+            await sb.auth.signOut();
+        });
+    }
+
     // Mock-data badge: visible until a real backend is connected.
     if (!dataFunctions.isLive()) {
         const badge = document.getElementById('agMockBadge');

@@ -7,12 +7,17 @@
     <title>Argus Πανόπτης — Watch Desk</title>
     <link rel="icon" type="image/svg+xml" href="icons/argus-beacon.svg">
 
-    <!--
-        Auth gate placeholder.
-        There is no database (and therefore no auth) yet. When Supabase (or
-        another backend) lands, restore the FruitLive-style pre-paint check
-        here: read the session token, redirect to signin.html if absent.
-    -->
+    <!-- Auth pre-paint gate: no stored session token → straight to signin
+         before anything renders. app.js re-checks authoritatively via
+         supabase.auth.getSession(). -->
+    <script>
+        try {
+            var agHasSession = Object.keys(localStorage).some(function (k) {
+                return k.indexOf('sb-') === 0 && k.indexOf('-auth-token') > -1;
+            });
+            if (!agHasSession) window.location.replace('signin.html');
+        } catch (e) { /* ignore */ }
+    </script>
 
     <!-- Theme pre-paint: apply the saved theme before first render so the
          page never flashes the wrong one. ThemeManager (js/themes.js) owns
@@ -78,6 +83,9 @@
                     </button>
                     <div class="ag-theme-menu" id="agThemeMenu" hidden role="listbox"></div>
                 </div>
+                <button class="ag-theme-toggle" id="agSignOut" type="button" title="Sign out" aria-label="Sign out">
+                    <i class="fas fa-right-from-bracket"></i>
+                </button>
             </div>
         </div>
     </nav>

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign in — Argus Πανόπτης</title>
+    <link rel="icon" type="image/svg+xml" href="icons/argus-beacon.svg">
+    <script>
+        try {
+            var agTheme = localStorage.getItem('argus_theme');
+            if (agTheme === 'watchdesk' || agTheme === 'dark') agTheme = 'nyx';
+            if (agTheme && agTheme !== 'aegean') {
+                document.documentElement.setAttribute('data-theme', agTheme);
+            }
+        } catch (e) { /* ignore */ }
+    </script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="css/main.css?v=1.0.0" rel="stylesheet">
+    <style>
+        .ag-signin-wrap {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+        }
+        .ag-signin-card {
+            background: var(--ag-panel);
+            border: 1px solid var(--ag-border);
+            border-radius: 14px;
+            padding: 2.4rem 2.2rem 2rem;
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+        }
+        .ag-signin-name {
+            font-family: var(--ag-font-display);
+            font-weight: 700;
+            font-size: 1.6rem;
+            letter-spacing: 0.24em;
+            color: var(--ag-text);
+            margin-top: 0.9rem;
+        }
+        .ag-signin-name .accent { color: var(--ag-accent); }
+        .ag-signin-tag {
+            font-family: var(--ag-font-mono);
+            font-size: 0.66rem;
+            letter-spacing: 0.22em;
+            color: var(--ag-text-faint);
+            text-transform: uppercase;
+            margin-bottom: 1.4rem;
+        }
+        .ag-signin-meander {
+            height: 10px;
+            width: 126px;
+            margin: 0 auto 1.4rem;
+            background: var(--ag-meander) repeat-x;
+            opacity: 0.5;
+        }
+        .ag-signin-card .form-control { text-align: left; }
+        .ag-signin-error {
+            font-family: var(--ag-font-mono);
+            font-size: 0.74rem;
+            color: var(--ag-short);
+            min-height: 1.2rem;
+            margin-top: 0.7rem;
+        }
+        .ag-signin-foot {
+            margin-top: 1.2rem;
+            font-style: italic;
+            font-size: 0.72rem;
+            color: var(--ag-text-faint);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="ag-signin-wrap">
+        <div class="ag-signin-card">
+            <svg width="52" height="52" viewBox="0 0 26 26" aria-hidden="true">
+                <g fill="none" stroke="var(--ag-accent)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M13 1.4 C 14 3, 16.6 4.9, 16.6 7.6 C 16.6 9.8, 15 11.3, 13 11.3 C 11 11.3, 9.4 9.8, 9.4 7.6 C 9.4 5.9, 10.4 4.7, 11.3 3.7 C 11.6 4.7, 12.2 5.3, 12.8 5.5 C 12.1 4.1, 12.3 2.6, 13 1.4 Z"/>
+                    <path d="M4.8 12.4 H21.2 M5.4 13.8 H20.6"/>
+                    <path d="M5.4 13.8 C 6 16.5, 9.2 17.9, 13 17.9 C 16.8 17.9, 20 16.5, 20.6 13.8"/>
+                    <circle cx="5.6" cy="10.9" r="1.4"/><circle cx="20.4" cy="10.9" r="1.4"/>
+                    <path d="M8.7 17.6 L7 22.6 M6.1 23 H8 M13 17.9 V22.7 M12.1 23.1 H13.9 M17.3 17.6 L19 22.6 M18 23 H19.9"/>
+                    <path d="M8 20.3 C 10 21.2, 16 21.2, 18 20.3"/>
+                </g>
+            </svg>
+            <div class="ag-signin-name">ARG<span class="accent">US</span></div>
+            <div class="ag-signin-tag">ΠΑΝΟΠΤΗΣ · WATCH DESK</div>
+            <div class="ag-signin-meander"></div>
+
+            <form id="agSigninForm">
+                <div class="mb-2">
+                    <input type="email" class="form-control" id="agEmail" placeholder="email"
+                           autocomplete="username" required>
+                </div>
+                <div class="mb-3">
+                    <input type="password" class="form-control" id="agPassword" placeholder="password"
+                           autocomplete="current-password" required>
+                </div>
+                <button type="submit" class="btn btn-primary w-100" id="agSigninBtn">Enter the watch desk</button>
+                <div class="ag-signin-error" id="agSigninError"></div>
+            </form>
+
+            <div class="ag-signin-foot">«πάντα ὁρῶν» — ever watching</div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/appRouter-core.js"></script>
+    <script>
+        const sb = supabase.createClient(_appRouter.SupabaseUrl, _appRouter.SupabaseAnonKey);
+
+        // Already signed in? Straight to the desk.
+        sb.auth.getSession().then(({ data: { session } }) => {
+            if (session) window.location.replace('index.html');
+        });
+
+        document.getElementById('agSigninForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('agSigninBtn');
+            const errEl = document.getElementById('agSigninError');
+            btn.disabled = true;
+            errEl.textContent = '';
+            const { error } = await sb.auth.signInWithPassword({
+                email: document.getElementById('agEmail').value.trim(),
+                password: document.getElementById('agPassword').value
+            });
+            if (error) {
+                errEl.textContent = error.message === 'Invalid login credentials'
+                    ? 'The watchman does not know you — check email and password.'
+                    : error.message;
+                btn.disabled = false;
+                return;
+            }
+            window.location.replace('index.html');
+        });
+    </script>
+</body>
+
+</html>
