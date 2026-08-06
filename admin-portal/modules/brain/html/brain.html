@@ -61,6 +61,22 @@
                             self-adjustment appears in the decisions feed. Your manual settings always
                             apply immediately; argus only nudges from wherever you set it.</div>
                         </div>
+                        <div class="col-12 ag-field">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="agBrainLearnWeights">
+                                <label class="form-check-label" for="agBrainLearnWeights">
+                                    Argus learns which indicators to trust <i class="fas fa-circle-question ag-help" role="button" aria-label="What is this?"></i>
+                                </label>
+                            </div>
+                            <div class="ag-field-help" hidden>Every hour argus reviews its graded record
+                            (up to 200 reality-graded opinions) and measures each indicator separately:
+                            how often was the trend read right? The RSI? The momentum? Trust shifts toward
+                            the indicators that have actually been right — the evidence weights above move
+                            in capped steps of 0.10, no indicator ever drops below 0.10, and every
+                            re-weighting appears in the decisions feed. Together with the confidence
+                            calibration below, this is learn mode: argus converges on its own strongest
+                            configuration. Your manual edits always apply immediately.</div>
+                        </div>
                         <div class="col-12 d-flex align-items-center gap-3">
                             <button type="submit" class="btn btn-primary btn-sm">Save corrections</button>
                             <span id="agBrainSaveNote" class="ag-brain-note"></span>

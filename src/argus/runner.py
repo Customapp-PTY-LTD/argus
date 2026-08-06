@@ -345,6 +345,11 @@ class Runner:
                     # Self-calibration: ~every 30 minutes, if enabled
                     if self._cycle % 90 == 0:
                         self._analyzer.self_tune()
+                    # Chart-analysis learning: hourly batch pass over the
+                    # graded record (offset so it never shares a cycle
+                    # with self-tune).
+                    if self._cycle % 180 == 45:
+                        self._analyzer.learn_weights()
                     print(f"  {_utc_now()}  state={state}")
                 except (SupabaseError, BrokerError) as e:
                     print(f"  cycle error: {e}")

@@ -244,6 +244,91 @@ class TrendAnalyzer:
         print(f"  SELF-TUNE: accuracy {accuracy:.0%}/{len(graded)} → "
               f"threshold {current:.2f} → {new:.2f}")
 
+    # Chart-analysis learning: batch pass over the graded record.
+    LEARN_MIN_GRADED = 12     # don't learn from thin evidence
+    LEARN_MIN_SAMPLES = 5     # per indicator: opinionated samples required
+    LEARN_MAX_STEP = 0.10     # max absolute weight move per pass
+    LEARN_FLOOR = 0.10        # no indicator is ever fully silenced
+
+    def learn_weights(self) -> None:
+        """Argus learns which indicators to trust. Hourly batch pass over
+        graded technical signals: each stored indicator snapshot is scored
+        against what the market actually did, per-indicator hit rates
+        become evidence weights (floored, step-limited), and every
+        adjustment is a logged decision. This is the offline-retraining
+        pattern in miniature — a scheduled pass over the logged record,
+        never per-trade adaptation. Human weight edits always apply
+        immediately; the learner nudges from wherever the human set them."""
+        brain = self._supabase.select_one("brain_settings", {"id": 1}) or {}
+        if not brain.get("learn_weights"):
+            return
+        rows = self._supabase.select(
+            "signals",
+            {"kind": "technical", "outcome_at": "not.is.null"},
+            "raw,outcome_return", order="at.desc", limit=200) or []
+        graded = [r for r in rows
+                  if r.get("raw") and r.get("outcome_return") not in (None, 0)]
+        if len(graded) < self.LEARN_MIN_GRADED:
+            return
+
+        # Re-derive each indicator's component signal from the snapshot the
+        # signal recorded, and mark it right/wrong against the forward return.
+        samples = {"w_trend": [], "w_rsi": [], "w_momentum": []}
+        for r in graded:
+            ind = r["raw"]
+            fwd = float(r["outcome_return"])
+            try:
+                components = (
+                    ("w_trend", _clamp(float(ind["ema_spread_pct"]) / 0.05)),
+                    ("w_rsi", _clamp((float(ind["rsi14"]) - 50) / 25)),
+                    ("w_momentum", _clamp(float(ind["roc30_pct"]) / 0.15)),
+                )
+            except (KeyError, TypeError, ValueError):
+                continue
+            for key, sig in components:
+                if abs(sig) >= 0.1:   # the indicator had an opinion
+                    samples[key].append((sig > 0) == (fwd > 0))
+        if any(len(s) < self.LEARN_MIN_SAMPLES for s in samples.values()):
+            return
+
+        hit = {k: sum(s) / len(s) for k, s in samples.items()}
+        edges = {k: max(0.0, v - 0.5) for k, v in hit.items()}
+        total_edge = sum(edges.values())
+        if total_edge > 0:
+            spread = 1.0 - 3 * self.LEARN_FLOOR
+            targets = {k: self.LEARN_FLOOR + spread * edges[k] / total_edge
+                       for k in samples}
+        else:
+            # No indicator shows an edge — no one deserves extra trust.
+            targets = {k: 1 / 3 for k in samples}
+
+        current = {k: float(brain.get(k) or DEFAULTS[k]) for k in samples}
+        stepped = {k: current[k] + max(-self.LEARN_MAX_STEP,
+                                       min(self.LEARN_MAX_STEP,
+                                           targets[k] - current[k]))
+                   for k in samples}
+        total = sum(stepped.values()) or 1.0
+        new = {k: round(v / total, 2) for k, v in stepped.items()}
+        if all(abs(new[k] - current[k]) < 0.01 for k in samples):
+            return
+
+        self._supabase.update("brain_settings", {"id": 1}, {
+            **new, "updated_at": _utc_now().isoformat(),
+        })
+        names = {"w_trend": "trend", "w_rsi": "RSI", "w_momentum": "momentum"}
+        report = ", ".join(
+            f"{names[k]} right {hit[k]:.0%} (n={len(samples[k])})" for k in samples)
+        moves = ", ".join(
+            f"{names[k]} {current[k]:.2f}→{new[k]:.2f}" for k in samples
+            if abs(new[k] - current[k]) >= 0.01)
+        self._supabase.insert("decisions", {
+            "instrument": "ALL",
+            "action": "hold",
+            "detail": (f"LEARN: over {len(graded)} graded opinions — {report} "
+                       f"→ re-weighting evidence: {moves}"),
+        })
+        print(f"  LEARN: {report} → {moves}")
+
     def grade_due(self, batch: int = 20) -> int:
         """Grade signals whose prediction horizon has passed — technical
         and news alike: forward return over the horizon, correct = same

@@ -335,7 +335,8 @@ var _dataFunctions = function () {
                 wTrend: Number(data.w_trend),
                 wRsi: Number(data.w_rsi),
                 wMomentum: Number(data.w_momentum),
-                selfTune: !!data.self_tune
+                selfTune: !!data.self_tune,
+                learnWeights: !!data.learn_weights
             };
         },
 
@@ -351,6 +352,7 @@ var _dataFunctions = function () {
                     w_rsi: s.wRsi,
                     w_momentum: s.wMomentum,
                     self_tune: s.selfTune,
+                    learn_weights: s.learnWeights,
                     updated_at: new Date().toISOString()
                 })
                 .eq('id', 1);
