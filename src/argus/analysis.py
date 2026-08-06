@@ -139,14 +139,15 @@ class TrendAnalyzer:
             "time,close", order="time.desc", limit=1) or []
         return rows[0] if rows else None
 
-    def maybe_emit(self, symbol: str, settings: dict | None = None) -> bool:
+    def maybe_emit(self, symbol: str, settings: dict | None = None) -> dict | None:
         """Analyze one instrument; publish the current thinking to
         brain_state on every pass, and record a signal when the bot has an
-        opinion and the picture changed since the last one."""
+        opinion and the picture changed since the last one. Returns the
+        emitted signal (id/symbol/score/summary) or None."""
         cfg = settings or self._settings()
         closes = self._closes(symbol)
         if len(closes) < MIN_BARS:
-            return False
+            return None
 
         result = analyze_closes(closes, cfg)
         score = result["score"]
@@ -161,7 +162,7 @@ class TrendAnalyzer:
         }, on_conflict="symbol", merge=True)
 
         if abs(score) < cfg["min_opinion"]:
-            return False
+            return None
 
         cooldown_start = _utc_now() - datetime.timedelta(minutes=cfg["cooldown_minutes"])
         recent = self._supabase.select(
@@ -174,9 +175,9 @@ class TrendAnalyzer:
             prev = float(recent[0]["score"])
             flipped = (prev > 0) != (score > 0)
             if not flipped and abs(score - prev) < FLIP_DELTA:
-                return False
+                return None
 
-        self._supabase.insert("signals", {
+        inserted = self._supabase.insert("signals", {
             "source": "technical",
             "kind": "technical",
             "headline": f"{symbol} 1m trend {result['summary']}",
@@ -186,7 +187,11 @@ class TrendAnalyzer:
             "raw": result["indicators"],
         })
         print(f"  signal: {symbol} {result['summary']}")
-        return True
+        signal_id = None
+        if isinstance(inserted, list) and inserted:
+            signal_id = inserted[0].get("id")
+        return {"id": signal_id, "symbol": symbol, "score": score,
+                "summary": result["summary"]}
 
     def grade_due(self, batch: int = 20) -> int:
         """Grade technical signals whose prediction horizon has passed:

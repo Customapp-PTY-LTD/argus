@@ -20,6 +20,7 @@ import asyncio
 import datetime
 import signal
 
+from . import pilot
 from .analysis import TrendAnalyzer
 from .broker.metaapi_client import BrokerError, MetaApiBroker
 from .storage.supabase_client import SupabaseClient, SupabaseError
@@ -57,9 +58,8 @@ class Runner:
             print(f"broker unavailable ({e}) — running as status heartbeat only")
             self._broker = None
 
-    def _beat_status(self) -> tuple[str, list]:
-        rules = self._supabase.select_one(
-            "risk_settings", {"id": 1}, "kill_switch,instruments") or {}
+    def _beat_status(self) -> tuple[str, dict]:
+        rules = self._supabase.select_one("risk_settings", {"id": 1}) or {}
         state = "paused" if rules.get("kill_switch") else "running"
         now = _utc_now()
         self._supabase.update("bot_status", {"id": 1}, {
@@ -68,7 +68,7 @@ class Runner:
             "updated_at": now,
             "broker_connected": self._broker is not None,
         })
-        return state, rules.get("instruments") or []
+        return state, rules
 
     async def _sync_positions(self) -> None:
         open_rows = self._supabase.select(
@@ -173,16 +173,25 @@ class Runner:
             while not self._stopping:
                 try:
                     self._cycle += 1
-                    state, instruments = self._beat_status()
+                    state, rules = self._beat_status()
+                    instruments = rules.get("instruments") or []
                     if self._broker is not None:
                         await self._sync_positions()
                         await self._snapshot_if_moved()
                         await self._collect_candles(instruments)
                     # Chart-trend analysis: form opinions (~1/min), grade
                     # predictions whose horizon has passed (~1/3min).
+                    # Strong opinions may open PILOT trades (paper pilot —
+                    # deliberate gate override, decision log 2026-08-06).
                     if self._cycle % 3 == 0:
                         for symbol in instruments:
-                            self._analyzer.maybe_emit(symbol)
+                            emitted = self._analyzer.maybe_emit(symbol)
+                            if emitted and self._broker is not None:
+                                try:
+                                    await pilot.consider(
+                                        self._broker, self._supabase, rules, emitted)
+                                except Exception as e:
+                                    print(f"  pilot error ({symbol}): {e}")
                     if self._cycle % 10 == 0:
                         self._analyzer.grade_due()
                     print(f"  {_utc_now()}  state={state}")

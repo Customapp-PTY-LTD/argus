@@ -4,6 +4,13 @@ Every meaningful decision, newest first. Format: date, decision, reasoning, alte
 
 ---
 
+## 2026-08-06 - PAPER PILOT: deliberate Stage-3-gate override — the bot may trade its signals
+
+- **Decision (user's explicit call):** the bot now opens DEMO trades from its own technical signals, ahead of any backtest. Only strong opinions trade (|score| ≥ 0.5), minimum volume, broker-side SL/TP from the risk profile, one pilot position per instrument, instrument allow-list and max-positions guardrails intact, kill switch stops it. Every pilot trade carries its signal reasoning (`PILOT: ...`) and links to the signal row.
+- **What this is:** an eyes-open forward test on paper - the trade log becomes live evidence of whether the signals have an edge, complementing (not replacing) Stage 3 backtesting. `src/argus/pilot.py`; enabled via `risk_settings.pilot_enabled` (max positions raised 3→6 for room alongside manual tests).
+- **What this is NOT:** permission creep toward real money. The demo-only guard is untouched; the Stage 7 gate stands.
+- **Also:** test trades now carry `is_test` and are excluded from every performance statistic - a plumbing round-trip is not a trading record.
+
 ## 2026-08-06 - Users, environments, branches, and a public link
 
 - **Users:** the portal is behind Supabase Auth (email/password). All portal reads/writes require a signed-in user (RLS `to authenticated`); the bot's service role is unaffected. Accounts are issued with `scripts/create_user.py` (operator-only - needs the service key). First user: aidan@customapp.co.za. Per-user broker accounts (user 1 vs user 2 trading different accounts) is future work - the auth foundation for it now exists.

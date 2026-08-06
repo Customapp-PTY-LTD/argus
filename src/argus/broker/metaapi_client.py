@@ -21,6 +21,7 @@ class MetaApiBroker:
         self._account_id = account_id
         self._connection = None
         self._account = None
+        self.account_currency = None
 
     async def connect(self) -> dict:
         """Deploy if needed, connect, sync, and verify DEMO. Returns account info."""
@@ -43,6 +44,7 @@ class MetaApiBroker:
         info = await self._connection.get_account_information()
         if info.get("type") != "ACCOUNT_TRADE_MODE_DEMO":
             raise BrokerError("REFUSING: not a DEMO account. argus never touches real money.")
+        self.account_currency = info.get("currency")
         return info
 
     def _require_connection(self):
