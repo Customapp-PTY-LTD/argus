@@ -47,6 +47,11 @@
                             <input type="number" class="form-control" id="agBrainWMomentum" min="0" max="1" step="0.05" required>
                             <div class="ag-field-help" hidden>How much raw <strong>momentum</strong> counts: simply how far price moved in the last 30 minutes. The fastest, twitchiest signal — weight it heavily and the bot reacts hard to sudden moves.</div>
                         </div>
+                        <div class="col-4 ag-field">
+                            <label class="form-label" for="agBrainWStructure">Structure weight <i class="fas fa-circle-question ag-help" role="button" aria-label="What is this?"></i></label>
+                            <input type="number" class="form-control" id="agBrainWStructure" min="0" max="1" step="0.05" required>
+                            <div class="ag-field-help" hidden>How much <strong>structure</strong> counts: where price sits in the last 2 hours' range — classic support and resistance. A close above the range high is a breakout (strong bullish evidence); below the range low, a breakdown. In between, position in the range leans the reading gently.</div>
+                        </div>
                         <div class="col-12 ag-field">
                             <div class="form-check form-switch">
                                 <input class="form-check-input" type="checkbox" id="agBrainSelfTune">
@@ -82,7 +87,7 @@
                             <span id="agBrainSaveNote" class="ag-brain-note"></span>
                         </div>
                         <div class="col-12">
-                            <p class="ag-brain-hint">Click any ⓘ for what a setting means. The three
+                            <p class="ag-brain-hint">Click any ⓘ for what a setting means. The four
                             weights are how the bot splits its attention between kinds of evidence —
                             they're normalized automatically, so only their ratio matters. Changes
                             take effect on the bot's next pass (~20s).</p>
@@ -98,6 +103,16 @@
                     <span class="ag-brain-accuracy" id="agBrainAccuracy"></span>
                 </div>
                 <div id="agBrainOpinions"></div>
+            </div>
+        </div>
+
+        <div class="col-12">
+            <div class="ag-panel">
+                <div class="ag-panel-title"><i class="fas fa-book"></i> The playbook — how argus has learned to trade</div>
+                <p class="ag-brain-hint">Every trade argus takes is fingerprinted by the chart setup it was
+                taken in (side, trend, structure). Closed trades bank their result against that setup.
+                Setups that keep losing get refused — you'll see the refusals in the decisions feed.</p>
+                <div id="agPlaybook"></div>
             </div>
         </div>
     </div>

@@ -17,9 +17,39 @@ import datetime
 
 from .trading import derive_exits
 
+# The playbook: refuse setups with a proven losing record.
+PLAYBOOK_MIN_TRADES = 5      # a setup earns a verdict only after this many
+PLAYBOOK_MAX_WIN_RATE = 0.35  # below this (and net-negative) it's refused
+
 
 def _utc_now() -> str:
     return datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+
+def setup_key(side: str, indicators: dict) -> tuple[str, str]:
+    """Fingerprint the chart setup a trade is taken in: side, trend
+    direction, structure. Coarse on purpose — few cells means each setup
+    accumulates a record fast enough to learn from. Returns (key, plain
+    description)."""
+    spread = float(indicators.get("ema_spread_pct") or 0)
+    trend = "up" if spread >= 0 else "down"
+    structure = str(indicators.get("structure") or "mid-range")
+    struct_slug = (structure.replace(" 2h ", " ").replace(" ", "-"))
+    key = f"{side}|trend-{trend}|{struct_slug}"
+    description = f"{side} while trend {trend}, {structure}"
+    return key, description
+
+
+def playbook_verdict(supabase, key: str) -> dict | None:
+    """The setup's own record, or None if it has no verdict yet."""
+    row = supabase.select_one("playbook", {"setup_key": key}) or {}
+    trades = int(row.get("trades") or 0)
+    if trades < PLAYBOOK_MIN_TRADES:
+        return None
+    wins = int(row.get("wins") or 0)
+    total_pnl = float(row.get("total_pnl") or 0)
+    return {"trades": trades, "wins": wins, "total_pnl": total_pnl,
+            "refuse": (wins / trades) < PLAYBOOK_MAX_WIN_RATE and total_pnl < 0}
 
 
 async def execute_override(broker, supabase, rules: dict, instrument: str,
@@ -122,6 +152,37 @@ async def consider(broker, supabase, rules: dict, signal: dict) -> bool:
         return False
 
     side = "long" if score > 0 else "short"
+
+    # Event guard: scheduled high-impact US data moves markets violently —
+    # stand aside rather than trade into the whipsaw.
+    guard = rules.get("_event_guard")
+    if guard:
+        supabase.insert("decisions", {
+            "instrument": symbol,
+            "action": "skip",
+            "detail": f"PILOT standing aside on {side} {symbol}: {guard}",
+            "signal_id": signal.get("id"),
+        })
+        print(f"  PILOT standing aside ({symbol}): {guard}")
+        return False
+
+    # The playbook: has this setup already proven itself a loser?
+    key, setup_desc = setup_key(side, signal.get("indicators") or {})
+    verdict = playbook_verdict(supabase, key)
+    if verdict and verdict["refuse"]:
+        supabase.insert("decisions", {
+            "instrument": symbol,
+            "action": "skip",
+            "detail": (f"PLAYBOOK refused '{setup_desc}': this setup is "
+                       f"{verdict['wins']}W/{verdict['trades'] - verdict['wins']}L "
+                       f"for {verdict['total_pnl']:+.2f} — argus has learned "
+                       f"not to take it"),
+            "signal_id": signal.get("id"),
+        })
+        print(f"  PLAYBOOK refused {side} {symbol}: {key} "
+              f"{verdict['wins']}/{verdict['trades']} pnl {verdict['total_pnl']:+.2f}")
+        return False
+
     spec = await broker.symbol_spec(symbol)
     lots = float(spec.get("minVolume") or 0.01)
     digits = int(spec.get("digits", 2))
@@ -158,6 +219,7 @@ async def consider(broker, supabase, rules: dict, signal: dict) -> bool:
         "opened_at": _utc_now(),
         "reason": reason,
         "origin": "bot",
+        "setup_key": key,
     })
     if signal.get("id"):
         supabase.update("signals", {"id": signal["id"]}, {"actioned": True})

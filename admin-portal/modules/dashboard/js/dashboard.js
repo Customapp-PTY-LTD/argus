@@ -102,8 +102,41 @@ async function initializeDashboard() {
         hydrateDashStats(),
         hydrateEquityChart(),
         hydrateDashPositions(),
-        hydrateDashDecisions()
+        hydrateDashDecisions(),
+        hydrateEconEvents()
     ]);
+}
+
+async function hydrateEconEvents() {
+    const wrap = document.getElementById('agEconEvents');
+    if (!wrap) return;
+    const events = await dataFunctions.getEconEvents({ limit: 8 });
+    const esc = dataFunctions.escapeHtml;
+    if (!events.length) {
+        wrap.innerHTML = '<div class="ag-empty"><i class="fas fa-calendar-check"></i>' +
+            'No scheduled US releases on the calendar — argus refreshes it every few hours.</div>';
+        return;
+    }
+    const impactChip = (impact) => impact === 'High'
+        ? '<span class="ag-chip ag-chip-short">high</span>'
+        : impact === 'Medium'
+            ? '<span class="ag-chip ag-chip-flat">medium</span>'
+            : '<span class="ag-chip ag-chip-flat">low</span>';
+    wrap.innerHTML = '<div class="table-responsive"><table class="table table-sm ag-table mb-0">' +
+        '<thead><tr><th>When</th><th>Release</th><th>Impact</th><th>Forecast</th></tr></thead><tbody>' +
+        events.map(e => {
+            const mins = Math.round((e.at - Date.now()) / 60000);
+            const when = mins <= 0 ? 'now' :
+                mins < 60 ? 'in ' + mins + 'm' :
+                mins < 24 * 60 ? 'in ' + Math.round(mins / 60) + 'h' :
+                'in ' + Math.round(mins / (24 * 60)) + 'd';
+            return '<tr><td title="' + esc(dataFunctions.formatClock(e.at)) + '">' + when + '</td>' +
+                '<td>' + esc(e.title) + '</td>' +
+                '<td>' + impactChip(e.impact) + '</td>' +
+                '<td>' + esc(e.forecast || '—') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        '<p class="ag-brain-hint mt-2 mb-0">Argus stands aside from 10 minutes before to 5 minutes after ' +
+        'every high-impact release — scheduled news whipsaw is untradeable for a trend model.</p>';
 }
 
 function renderDashEyebrow() {

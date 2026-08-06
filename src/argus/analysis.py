@@ -27,6 +27,7 @@ DEFAULTS = {
     "w_trend": 0.50,          # evidence weights
     "w_rsi": 0.25,
     "w_momentum": 0.25,
+    "w_structure": 0.25,      # support/resistance/breakout reading
 }
 FLIP_DELTA = 0.30             # ...unless the score moves this much or flips sign
 MIN_BARS = 60
@@ -69,12 +70,19 @@ def rsi(values: list, period: int = 14) -> float:
 def analyze_closes(closes: list, weights: dict | None = None) -> dict:
     """Trend evidence from 1m closes → composite score in [-1, 1] with the
     reasoning spelled out. Thresholds are index-scaled (percent moves).
-    Evidence weights come from brain_settings (normalized here)."""
+    Evidence weights come from brain_settings (normalized here).
+
+    Four readings, from the classic technical-analysis vocabulary (see
+    decision log 2026-08-06, Fidelity chart patterns / OANDA TA intro):
+    trend (EMA cross), RSI, momentum (rate of change), and structure —
+    where price sits in the recent range: breakouts above resistance and
+    breakdowns below support are the strongest structural evidence."""
     weights = weights or DEFAULTS
     w_trend = float(weights.get("w_trend", 0.5))
     w_rsi = float(weights.get("w_rsi", 0.25))
     w_mom = float(weights.get("w_momentum", 0.25))
-    total = (w_trend + w_rsi + w_mom) or 1.0
+    w_struct = float(weights.get("w_structure", 0.25))
+    total = (w_trend + w_rsi + w_mom + w_struct) or 1.0
 
     price = closes[-1]
     ema20 = ema(closes, 20)
@@ -88,13 +96,33 @@ def analyze_closes(closes: list, weights: dict | None = None) -> dict:
     roc_pct = (price - closes[-30]) / closes[-30] * 100
     roc_sig = _clamp(roc_pct / 0.15)
 
+    # Structure: prior 2h range as support/resistance (current bar excluded
+    # so a new extreme reads as a break of the PRIOR range).
+    window = closes[:-1][-120:]
+    range_high, range_low = max(window), min(window)
+    span = range_high - range_low
+    if price > range_high:
+        struct_sig, structure = 1.0, "breakout above 2h resistance"
+    elif price < range_low:
+        struct_sig, structure = -1.0, "breakdown below 2h support"
+    elif span <= 0:
+        struct_sig, structure = 0.0, "flat range"
+    else:
+        pos = (price - range_low) / span
+        struct_sig = round((pos - 0.5) * 0.8, 2)
+        structure = ("pressing 2h resistance" if pos >= 0.8
+                     else "sitting on 2h support" if pos <= 0.2
+                     else "mid-range")
+
     score = round(_clamp(
-        (w_trend * ema_sig + w_rsi * rsi_sig + w_mom * roc_sig) / total), 2)
+        (w_trend * ema_sig + w_rsi * rsi_sig + w_mom * roc_sig
+         + w_struct * struct_sig) / total), 2)
 
     direction = "bullish" if score > 0 else "bearish"
     strength = "strongly " if abs(score) >= 0.6 else ""
     summary = (f"{strength}{direction}: EMA20{'>' if spread_pct >= 0 else '<'}EMA50 "
-               f"({spread_pct:+.3f}%), RSI {rsi14:.0f}, 30m {roc_pct:+.2f}%")
+               f"({spread_pct:+.3f}%), RSI {rsi14:.0f}, 30m {roc_pct:+.2f}%, "
+               f"{structure}")
 
     return {
         "score": score,
@@ -105,6 +133,15 @@ def analyze_closes(closes: list, weights: dict | None = None) -> dict:
             "ema_spread_pct": round(spread_pct, 4),
             "rsi14": round(rsi14, 1),
             "roc30_pct": round(roc_pct, 4),
+            "range_high": round(range_high, 2),
+            "range_low": round(range_low, 2),
+            "structure": structure,
+            # component signals, stored so the learner can grade each
+            # indicator's call without recomputing
+            "sig_trend": round(ema_sig, 3),
+            "sig_rsi": round(rsi_sig, 3),
+            "sig_momentum": round(roc_sig, 3),
+            "sig_structure": round(struct_sig, 3),
         },
     }
 
@@ -191,7 +228,8 @@ class TrendAnalyzer:
         if isinstance(inserted, list) and inserted:
             signal_id = inserted[0].get("id")
         return {"id": signal_id, "symbol": symbol, "score": score,
-                "summary": result["summary"]}
+                "summary": result["summary"],
+                "indicators": result["indicators"]}
 
     # Self-calibration bounds: confidence is earned and lost in small steps.
     SELF_TUNE_MIN_GRADED = 10
@@ -271,55 +309,65 @@ class TrendAnalyzer:
         if len(graded) < self.LEARN_MIN_GRADED:
             return
 
-        # Re-derive each indicator's component signal from the snapshot the
-        # signal recorded, and mark it right/wrong against the forward return.
-        samples = {"w_trend": [], "w_rsi": [], "w_momentum": []}
+        # Grade each indicator's own call against the forward return, using
+        # the component signals stored on the snapshot (recomputed for rows
+        # that predate storing them; structure only learns from new rows).
+        samples = {"w_trend": [], "w_rsi": [], "w_momentum": [], "w_structure": []}
         for r in graded:
             ind = r["raw"]
             fwd = float(r["outcome_return"])
             try:
-                components = (
-                    ("w_trend", _clamp(float(ind["ema_spread_pct"]) / 0.05)),
-                    ("w_rsi", _clamp((float(ind["rsi14"]) - 50) / 25)),
-                    ("w_momentum", _clamp(float(ind["roc30_pct"]) / 0.15)),
-                )
+                components = [
+                    ("w_trend", float(ind.get("sig_trend",
+                        _clamp(float(ind["ema_spread_pct"]) / 0.05)))),
+                    ("w_rsi", float(ind.get("sig_rsi",
+                        _clamp((float(ind["rsi14"]) - 50) / 25)))),
+                    ("w_momentum", float(ind.get("sig_momentum",
+                        _clamp(float(ind["roc30_pct"]) / 0.15)))),
+                ]
+                if ind.get("sig_structure") is not None:
+                    components.append(("w_structure", float(ind["sig_structure"])))
             except (KeyError, TypeError, ValueError):
                 continue
             for key, sig in components:
                 if abs(sig) >= 0.1:   # the indicator had an opinion
                     samples[key].append((sig > 0) == (fwd > 0))
-        if any(len(s) < self.LEARN_MIN_SAMPLES for s in samples.values()):
+        # Learn over the indicators with enough evidence; leave the rest as-is.
+        learnable = {k: s for k, s in samples.items()
+                     if len(s) >= self.LEARN_MIN_SAMPLES}
+        if len(learnable) < 3:
             return
 
-        hit = {k: sum(s) / len(s) for k, s in samples.items()}
+        hit = {k: sum(s) / len(s) for k, s in learnable.items()}
         edges = {k: max(0.0, v - 0.5) for k, v in hit.items()}
         total_edge = sum(edges.values())
         if total_edge > 0:
-            spread = 1.0 - 3 * self.LEARN_FLOOR
+            spread = 1.0 - len(learnable) * self.LEARN_FLOOR
             targets = {k: self.LEARN_FLOOR + spread * edges[k] / total_edge
-                       for k in samples}
+                       for k in learnable}
         else:
             # No indicator shows an edge — no one deserves extra trust.
-            targets = {k: 1 / 3 for k in samples}
+            targets = {k: 1 / len(learnable) for k in learnable}
 
-        current = {k: float(brain.get(k) or DEFAULTS[k]) for k in samples}
+        current = {k: float(brain.get(k) or DEFAULTS[k]) for k in learnable}
         stepped = {k: current[k] + max(-self.LEARN_MAX_STEP,
                                        min(self.LEARN_MAX_STEP,
                                            targets[k] - current[k]))
-                   for k in samples}
+                   for k in learnable}
         total = sum(stepped.values()) or 1.0
         new = {k: round(v / total, 2) for k, v in stepped.items()}
-        if all(abs(new[k] - current[k]) < 0.01 for k in samples):
+        if all(abs(new[k] - current[k]) < 0.01 for k in learnable):
             return
 
         self._supabase.update("brain_settings", {"id": 1}, {
             **new, "updated_at": _utc_now().isoformat(),
         })
-        names = {"w_trend": "trend", "w_rsi": "RSI", "w_momentum": "momentum"}
+        names = {"w_trend": "trend", "w_rsi": "RSI",
+                 "w_momentum": "momentum", "w_structure": "structure"}
         report = ", ".join(
-            f"{names[k]} right {hit[k]:.0%} (n={len(samples[k])})" for k in samples)
+            f"{names[k]} right {hit[k]:.0%} (n={len(learnable[k])})" for k in learnable)
         moves = ", ".join(
-            f"{names[k]} {current[k]:.2f}→{new[k]:.2f}" for k in samples
+            f"{names[k]} {current[k]:.2f}→{new[k]:.2f}" for k in learnable
             if abs(new[k] - current[k]) >= 0.01)
         self._supabase.insert("decisions", {
             "instrument": "ALL",

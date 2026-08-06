@@ -10,9 +10,38 @@ async function initializeBrain() {
     await Promise.allSettled([
         hydrateBrainCards(),
         hydrateBrainSettings(),
-        hydrateBrainOpinions()
+        hydrateBrainOpinions(),
+        hydratePlaybook()
     ]);
     wireBrainForm();
+}
+
+async function hydratePlaybook() {
+    const wrap = document.getElementById('agPlaybook');
+    if (!wrap) return;
+    const rows = await dataFunctions.getPlaybook();
+    const esc = dataFunctions.escapeHtml;
+    if (!rows.length) {
+        wrap.innerHTML = '<div class="ag-empty"><i class="fas fa-book-open"></i>' +
+            'No pages yet — the playbook writes itself as argus\'s trades close.</div>';
+        return;
+    }
+    wrap.innerHTML = '<div class="table-responsive"><table class="table table-sm ag-table mb-0">' +
+        '<thead><tr><th>Setup</th><th>Record</th><th>Net P&amp;L</th><th>Verdict</th></tr></thead><tbody>' +
+        rows.map(r => {
+            const losses = r.trades - r.wins;
+            const refuse = r.trades >= 5 && (r.wins / r.trades) < 0.35 && r.totalPnl < 0;
+            const verdict = refuse
+                ? '<span class="ag-chip ag-chip-short">avoids this setup</span>'
+                : r.trades >= 5
+                    ? '<span class="ag-chip ag-chip-long">keeps trading it</span>'
+                    : '<span class="ag-chip ag-chip-flat">learning (' + r.trades + '/5)</span>';
+            const pnlCls = r.totalPnl > 0 ? 'ag-pos' : (r.totalPnl < 0 ? 'ag-neg' : '');
+            return '<tr><td>' + esc(r.description) + '</td>' +
+                '<td>' + r.wins + 'W · ' + losses + 'L</td>' +
+                '<td class="' + pnlCls + '">' + dataFunctions.formatMoney(r.totalPnl, r.currency || 'USD') + '</td>' +
+                '<td>' + verdict + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
 }
 
 async function hydrateBrainCards() {
@@ -117,6 +146,7 @@ async function hydrateBrainSettings() {
     set('agBrainWTrend', s.wTrend);
     set('agBrainWRsi', s.wRsi);
     set('agBrainWMomentum', s.wMomentum);
+    set('agBrainWStructure', s.wStructure);
     const selfTuneEl = document.getElementById('agBrainSelfTune');
     if (selfTuneEl) selfTuneEl.checked = !!s.selfTune;
     const learnEl = document.getElementById('agBrainLearnWeights');
@@ -137,6 +167,7 @@ function wireBrainForm() {
             wTrend: num('agBrainWTrend'),
             wRsi: num('agBrainWRsi'),
             wMomentum: num('agBrainWMomentum'),
+            wStructure: num('agBrainWStructure'),
             selfTune: document.getElementById('agBrainSelfTune').checked,
             learnWeights: document.getElementById('agBrainLearnWeights').checked
         });

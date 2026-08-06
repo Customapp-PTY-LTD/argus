@@ -323,6 +323,39 @@ var _dataFunctions = function () {
             }));
         },
 
+        getPlaybook: async function () {
+            if (!this.isLive()) return [];
+            const { data, error } = await this.getSupabase()
+                .from('playbook').select('*')
+                .order('trades', { ascending: false });
+            if (error) { console.error('getPlaybook:', error.message); return []; }
+            return (data || []).map(r => ({
+                setupKey: r.setup_key,
+                description: r.description,
+                trades: Number(r.trades),
+                wins: Number(r.wins),
+                totalPnl: Number(r.total_pnl),
+                updatedAt: Date.parse(r.updated_at)
+            }));
+        },
+
+        getEconEvents: async function ({ limit = 8 } = {}) {
+            if (!this.isLive()) return [];
+            const { data, error } = await this.getSupabase()
+                .from('econ_events').select('*')
+                .gte('at', new Date(Date.now() - 30 * 60000).toISOString())
+                .order('at', { ascending: true })
+                .limit(limit);
+            if (error) { console.error('getEconEvents:', error.message); return []; }
+            return (data || []).map(r => ({
+                title: r.title,
+                at: Date.parse(r.at),
+                impact: r.impact,
+                forecast: r.forecast,
+                previous: r.previous
+            }));
+        },
+
         getBrainSettings: async function () {
             if (!this.isLive()) return null;
             const { data, error } = await this.getSupabase()
@@ -335,6 +368,7 @@ var _dataFunctions = function () {
                 wTrend: Number(data.w_trend),
                 wRsi: Number(data.w_rsi),
                 wMomentum: Number(data.w_momentum),
+                wStructure: Number(data.w_structure != null ? data.w_structure : 0.25),
                 selfTune: !!data.self_tune,
                 learnWeights: !!data.learn_weights
             };
@@ -351,6 +385,7 @@ var _dataFunctions = function () {
                     w_trend: s.wTrend,
                     w_rsi: s.wRsi,
                     w_momentum: s.wMomentum,
+                    w_structure: s.wStructure,
                     self_tune: s.selfTune,
                     learn_weights: s.learnWeights,
                     updated_at: new Date().toISOString()

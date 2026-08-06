@@ -85,14 +85,20 @@
         </div>
     </div>
 
-    <!-- Decision feed -->
+    <!-- Decision feed + scheduled market movers -->
     <div class="row g-3 mt-1">
-        <div class="col-12">
-            <div class="ag-panel">
+        <div class="col-lg-7">
+            <div class="ag-panel h-100">
                 <div class="ag-panel-title"><i class="fas fa-scroll"></i> Recent decisions
                     <a href="#" class="ag-dash-more" data-route="trades">full trade log →</a>
                 </div>
                 <div id="agDecisionsFeed"></div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="ag-panel h-100">
+                <div class="ag-panel-title"><i class="fas fa-calendar-day"></i> Scheduled market movers</div>
+                <div id="agEconEvents"></div>
             </div>
         </div>
     </div>

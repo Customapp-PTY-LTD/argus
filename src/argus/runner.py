@@ -23,6 +23,7 @@ import signal
 from . import pilot
 from .analysis import TrendAnalyzer
 from .news import NewsIngestor
+from .news.calendar import EconCalendar
 from .broker.metaapi_client import BrokerError, MetaApiBroker
 from .storage.supabase_client import SupabaseClient, SupabaseError
 
@@ -41,6 +42,7 @@ class Runner:
         self._last_equity = None
         self._analyzer = TrendAnalyzer(supabase)
         self._news = NewsIngestor(supabase)
+        self._calendar = EconCalendar(supabase)
         self._news_ok = False
         self._cycle = 0
         self._pilot_extensions = {}   # ref → last horizon-multiple logged
@@ -298,6 +300,43 @@ class Runner:
             self._supabase.insert("market_candles", rows,
                                   on_conflict="symbol,timeframe,time")
 
+    def _learn_from_closes(self) -> None:
+        """Bank every closed bot trade's P&L against the chart setup it was
+        taken in. Whatever closed the trade — take, cut, cap, SL/TP at the
+        broker — the playbook records the setup's result exactly once."""
+        rows = self._supabase.select(
+            "trades",
+            {"origin": "bot", "closed_at": "not.is.null",
+             "learned_at": None, "setup_key": "not.is.null"},
+            "id,setup_key,side,pnl", limit=20) or []
+        for row in rows:
+            key = row["setup_key"]
+            pnl = float(row.get("pnl") or 0)
+            book = self._supabase.select_one("playbook", {"setup_key": key})
+            if book is None:
+                side = row.get("side") or key.split("|")[0]
+                trend = "up" if "trend-up" in key else "down"
+                structure = key.split("|")[-1].replace("-", " ")
+                description = f"{side} while trend {trend}, {structure}"
+                book = {"setup_key": key, "description": description,
+                        "trades": 0, "wins": 0, "total_pnl": 0}
+            trades = int(book["trades"]) + 1
+            wins = int(book["wins"]) + (1 if pnl > 0 else 0)
+            total_pnl = round(float(book["total_pnl"]) + pnl, 2)
+            self._supabase.insert("playbook", {
+                "setup_key": key,
+                "description": book["description"],
+                "trades": trades,
+                "wins": wins,
+                "total_pnl": total_pnl,
+                "updated_at": _utc_now(),
+            }, on_conflict="setup_key", merge=True)
+            self._supabase.update("trades", {"id": row["id"]}, {
+                "learned_at": _utc_now(),
+            })
+            print(f"  PLAYBOOK: '{book['description']}' now "
+                  f"{wins}W/{trades - wins}L, pnl {total_pnl:+.2f}")
+
     async def run(self) -> None:
         signal.signal(signal.SIGINT, self._handle_stop)
         signal.signal(signal.SIGTERM, self._handle_stop)
@@ -317,11 +356,21 @@ class Runner:
                         await self._process_commands(rules)
                         await self._snapshot_if_moved()
                         await self._collect_candles(instruments)
+                    # Economic calendar: refresh ~every 4h; the event guard
+                    # is recomputed on analysis cycles so the pilot stands
+                    # aside around high-impact releases.
+                    if self._cycle % 720 == 2:
+                        try:
+                            n = self._calendar.refresh()
+                            print(f"  calendar: {n} USD events this week")
+                        except Exception as e:
+                            print(f"  calendar refresh failed: {e}")
                     # Chart-trend analysis: form opinions (~1/min), grade
                     # predictions whose horizon has passed (~1/3min).
                     # Strong opinions may open PILOT trades (paper pilot —
                     # deliberate gate override, decision log 2026-08-06).
                     if self._cycle % 3 == 0:
+                        rules["_event_guard"] = self._calendar.guard_text()
                         for symbol in instruments:
                             emitted = self._analyzer.maybe_emit(symbol)
                             if emitted and self._broker is not None:
@@ -339,6 +388,10 @@ class Runner:
                         except Exception as e:
                             self._news_ok = False
                             print(f"  news poll failed: {e}")
+
+                    # The playbook learns from every closed bot trade.
+                    if self._cycle % 5 == 0:
+                        self._learn_from_closes()
 
                     if self._cycle % 10 == 0:
                         self._analyzer.grade_due()
