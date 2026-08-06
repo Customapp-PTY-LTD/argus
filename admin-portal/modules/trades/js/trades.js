@@ -31,9 +31,16 @@ function renderTradeSummary(trades, status) {
     set('agTradeCount', String(trades.length));
     set('agTradeCountMeta', open.length + ' open · ' + closed.length + ' closed');
 
+    // Headline money figure: total unrealized (floating) P&L, live.
+    const floating = open.reduce((sum, t) => sum + t.pnl, 0);
+    const floatCurrency = open.length ? open[0].currency
+        : (closed.length ? closed[0].currency : 'USD');
+    set('agTradeNetPnl',
+        open.length ? dataFunctions.formatSignedMoney(floating, floatCurrency) : '—',
+        floating);
+
     if (!closed.length) {
         set('agTradeWinRate', '—');
-        set('agTradeNetPnl', '—');
         set('agTradeAvgHold', '—');
     } else {
         const wins = closed.filter(t => t.pnl > 0).length;
@@ -41,42 +48,40 @@ function renderTradeSummary(trades, status) {
         const avgHold = closed.reduce((sum, t) => sum + t.holdHours, 0) / closed.length;
         const currency = closed[0].currency;
 
-        // A losing record shows itself as a loss rate — no hiding behind a
-        // sub-50 "win rate". But percentages lie on tiny samples ("100%
-        // loss rate" on one trade), so under 5 closed trades the tile shows
-        // the raw record instead.
+        // A losing record shows itself plainly — no hiding behind a sub-50
+        // "win rate". And percentages lie on tiny samples ("100% loss rate"
+        // on one trade), so under 5 closed trades the tile speaks in plain
+        // counts instead.
         const rateLabel = document.getElementById('agTradeRateLabel');
+        if (rateLabel) rateLabel.textContent = 'Performance · closed';
+        const losses = closed.length - wins;
         if (closed.length < 5) {
-            if (rateLabel) rateLabel.textContent = 'Record · closed';
-            set('agTradeWinRate', wins + 'W · ' + (closed.length - wins) + 'L',
-                wins > closed.length - wins ? 1 : (wins < closed.length - wins ? -1 : 0));
+            set('agTradeWinRate',
+                wins + (wins === 1 ? ' win' : ' wins') + ' · ' +
+                losses + (losses === 1 ? ' loss' : ' losses'),
+                wins > losses ? 1 : (wins < losses ? -1 : 0));
         } else {
             const winPct = Math.round((wins / closed.length) * 100);
-            if (winPct < 50) {
-                if (rateLabel) rateLabel.textContent = 'Loss rate · closed';
-                set('agTradeWinRate', (100 - winPct) + '%', -1);
-            } else {
-                if (rateLabel) rateLabel.textContent = 'Win rate · closed';
-                set('agTradeWinRate', winPct + '%', winPct > 50 ? 1 : 0);
-            }
+            set('agTradeWinRate',
+                winPct >= 50 ? winPct + '% wins' : (100 - winPct) + '% losses',
+                winPct > 50 ? 1 : (winPct < 50 ? -1 : 0));
         }
-        set('agTradeNetPnl', dataFunctions.formatSignedMoney(netPnl, currency), netPnl);
         set('agTradeAvgHold', avgHold < 1
             ? Math.round(avgHold * 60) + 'm'
             : avgHold.toFixed(1) + 'h');
     }
 
+    // Meta line: realized (small print) + when the floating was last synced
     const floatEl = document.getElementById('agTradeNetMeta');
     if (floatEl) {
         const syncNote = status && status.lastHeartbeat
             ? ' · synced ' + dataFunctions.formatClock(status.lastHeartbeat)
             : '';
-        floatEl.innerHTML = open.length
-            ? dataFunctions.escapeHtml(
-                dataFunctions.formatSignedMoney(
-                    open.reduce((sum, t) => sum + t.pnl, 0), open[0].currency)
-                + ' floating' + syncNote)
-            : '&nbsp;';
+        const realized = closed.reduce((sum, t) => sum + t.pnl, 0);
+        floatEl.innerHTML = dataFunctions.escapeHtml(
+            (closed.length
+                ? 'realized ' + dataFunctions.formatSignedMoney(realized, floatCurrency)
+                : 'nothing realized yet') + syncNote);
     }
 }
 
