@@ -322,6 +322,7 @@ async def run() -> None:
         best = viable[0]
         bars_per = TIMEFRAMES[best["tf"]]
         supabase.update("brain_settings", {"id": 1}, {
+            "analysis_timeframe": best["tf"],
             "horizon_minutes": best["horizon_min"],
             "cooldown_minutes": max(5, best["horizon_min"] // 2),
             "w_trend": best["weights"][0], "w_rsi": best["weights"][1],

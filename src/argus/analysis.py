@@ -162,12 +162,34 @@ class TrendAnalyzer:
                 merged[key] = float(row[key])
         return merged
 
+    def _timeframe_minutes(self) -> int:
+        try:
+            row = self._supabase.select_one(
+                "brain_settings", {"id": 1}, "analysis_timeframe") or {}
+            tf = str(row.get("analysis_timeframe") or "1m")
+            return {"1m": 1, "5m": 5, "15m": 15, "1h": 60}.get(tf, 1)
+        except SupabaseError:
+            return 1
+
     def _closes(self, symbol: str, limit: int = 120) -> list:
+        """Closes at the configured analysis timeframe, resampled from the
+        continuously-collected 1m stream (so live analysis runs the same
+        bar size the winning backtest config was tested on)."""
+        tf_min = self._timeframe_minutes()
         rows = self._supabase.select(
             "market_candles",
             {"symbol": symbol, "timeframe": "1m"},
-            "time,close", order="time.desc", limit=limit) or []
-        return [float(r["close"]) for r in reversed(rows)]
+            "time,close", order="time.desc", limit=limit * tf_min) or []
+        if tf_min == 1:
+            return [float(r["close"]) for r in reversed(rows)]
+        buckets: dict = {}
+        for r in reversed(rows):   # oldest → newest; last close per bucket wins
+            t = _parse_ts(r["time"])
+            key = t.replace(minute=(t.minute // tf_min) * tf_min,
+                            second=0, microsecond=0) if tf_min < 60 else \
+                t.replace(minute=0, second=0, microsecond=0)
+            buckets[key] = float(r["close"])
+        return [buckets[k] for k in sorted(buckets)]
 
     def _close_at(self, symbol: str, at: datetime.datetime):
         rows = self._supabase.select(
