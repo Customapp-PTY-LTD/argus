@@ -62,13 +62,11 @@ def main():
     settings = config.load()
 
     if args.command == "backtest":
-        import asyncio
         from . import backtest
         asyncio.run(backtest.run(days=args.days))
         return
 
     if args.command == "sweep":
-        import asyncio
         from .backtest import sweep
         asyncio.run(sweep.run())
         return
