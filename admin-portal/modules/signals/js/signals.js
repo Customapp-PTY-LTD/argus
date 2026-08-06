@@ -47,8 +47,8 @@ async function renderSignalsTable() {
 
     const countEl = document.getElementById('agSignalCount');
     if (countEl) {
-        // The learning scoreboard: graded technical predictions vs reality
-        const graded = signals.filter(s => s.kind === 'technical' && s.outcome !== null && s.outcome !== undefined);
+        // The learning scoreboard: graded predictions vs reality (all kinds)
+        const graded = signals.filter(s => s.outcome !== null && s.outcome !== undefined);
         const correct = graded.filter(s => s.outcome === true).length;
         countEl.textContent = signals.length + ' signal' + (signals.length === 1 ? '' : 's') +
             (graded.length
@@ -69,7 +69,7 @@ async function renderSignalsTable() {
         const scoreLabel = (s.score >= 0 ? '+' : '') + s.score.toFixed(2);
 
         let outcomeCell = '<span class="ag-chip ag-chip-flat">—</span>';
-        if (s.kind === 'technical') {
+        if (s.kind === 'technical' || s.kind === 'news') {
             const fwd = s.outcomeReturn == null ? '' :
                 ' (market did ' + (s.outcomeReturn >= 0 ? '+' : '') + s.outcomeReturn.toFixed(3) + '%)';
             if (s.outcome === true) {

@@ -95,3 +95,15 @@ Every meaningful decision, newest first. Format: date, decision, reasoning, alte
 
 - **Decision:** Follow the staged plan in [../docs/plan.md](../docs/plan.md): backtesting before any trading logic, paper trading before any go-live discussion, offline batch retraining only.
 - **Why:** Skipping stages is the most common way news-trading projects lose money or build false confidence in a broken signal.
+
+## 2026-08-06 - Stage 2 opened: RSS + lexicon sentiment, zero trading
+
+- **Decision:** News ingestion v1 uses free keyless RSS feeds (CNBC Markets, Yahoo Finance, MarketWatch/Dow Jones) polled every ~3 minutes by the runner, scored by a built-in financial sentiment lexicon (`src/argus/news/`), logged to `signals` (kind='news', 60-min horizon) and graded against the market by the same grader as the chart signals. News signals trigger ZERO trades.
+- **Why (cost/latency/coverage):** RSS is $0 and keyless vs NewsAPI (24h delay on free tier - useless for trading), Alpha Vantage (25 calls/day), Finnhub (key + rate limits). Latency is minutes - fine for v1 whose only job is building a graded accuracy record. Coverage: three major US-market desks; the lexicon is deliberately crude and the grading will tell us exactly how crude. Upgrade path: LLM scoring per plan.md once the record justifies spend.
+- **Alternatives considered:** Finnhub free tier (real-time but keyed, saved as v2 candidate); NewsAPI (delayed); GDELT (heavy, macro-noisy); LLM scoring now (cost before evidence).
+
+## 2026-08-06 - Self-calibration: argus adjusts its own trade threshold (bounded)
+
+- **Decision:** Every ~30 min (toggleable from the Bot Brain page, `brain_settings.self_tune`), argus reviews its last 20 reality-graded opinions: accuracy ≥60% lowers `pilot_min_score` one step of 0.05 (confidence earned), ≤40% raises it (trust re-earned). Hard bounds 0.25–0.70; every adjustment is a logged decision row; human settings always take effect immediately and argus nudges from wherever the human set it.
+- **Why:** The user asked for the controlling AI to set its own confidence. This is the honest version: confidence calibration driven by the graded record, bounded and auditable. Full weight retraining stays offline per the ground rules (Stage 6).
+- **Alternatives considered:** Live weight self-modification (violates the offline-retraining ground rule); unbounded threshold moves (a lucky streak could floor the bar).

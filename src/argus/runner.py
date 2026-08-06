@@ -22,6 +22,7 @@ import signal
 
 from . import pilot
 from .analysis import TrendAnalyzer
+from .news import NewsIngestor
 from .broker.metaapi_client import BrokerError, MetaApiBroker
 from .storage.supabase_client import SupabaseClient, SupabaseError
 
@@ -39,6 +40,8 @@ class Runner:
         self._broker = None
         self._last_equity = None
         self._analyzer = TrendAnalyzer(supabase)
+        self._news = NewsIngestor(supabase)
+        self._news_ok = False
         self._cycle = 0
         self._pilot_extensions = {}   # ref → last horizon-multiple logged
 
@@ -68,6 +71,7 @@ class Runner:
             "last_heartbeat": now,
             "updated_at": now,
             "broker_connected": self._broker is not None,
+            "news_feed_connected": self._news_ok,
         })
         return state, rules
 
@@ -326,6 +330,16 @@ class Runner:
                                         self._broker, self._supabase, rules, emitted)
                                 except Exception as e:
                                     print(f"  pilot error ({symbol}): {e}")
+                    # Stage 2: news ingestion every ~3 minutes. Log + grade
+                    # only — news earns a trading trigger via its record.
+                    if self._cycle % 9 == 1:
+                        try:
+                            self._news.poll()
+                            self._news_ok = True
+                        except Exception as e:
+                            self._news_ok = False
+                            print(f"  news poll failed: {e}")
+
                     if self._cycle % 10 == 0:
                         self._analyzer.grade_due()
                     # Self-calibration: ~every 30 minutes, if enabled

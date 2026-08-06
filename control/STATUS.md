@@ -1,6 +1,6 @@
 # Status
 
-**Current stage:** Stage 1 PASSED (2026-08-06) - Stage 2 (news/sentiment pipeline) is next
+**Current stage:** Stage 2 IN PROGRESS (2026-08-06) - RSS+lexicon news pipeline live, accumulating its graded record. Stage 1 PASSED. Stage 4 partially live early via the logged paper-pilot gate override.
 **Mode:** Demo only - no real money anywhere in this project yet
 **Last updated:** 2026-08-06
 
@@ -15,16 +15,19 @@
 
 - **Broker demo swap DONE (2026-08-06):** Exness demo `414117435@Exness-MT5Trial6` live through MetaApi; MetaQuotes account undeployed. Index trades work: first Dow trade (`US30m`) executed and closed via `python -m argus trade ...`.
 
+- **Stage 2 pipeline live (2026-08-06):** `src/argus/news/` polls CNBC/Yahoo/MarketWatch RSS every ~3 min, lexicon-scores headlines, logs them to `signals` (kind='news', 60-min horizon); the same grader that marks chart opinions marks news calls. Zero trading on news - it earns a trigger via its accuracy record. `news_feed_connected` chip is finally lit.
+- **Self-calibration live (2026-08-06):** argus adjusts its own trade threshold from its last 20 graded opinions (±0.05 steps, bounds 0.25–0.70, every move logged as a decision). Toggle on the Bot Brain page.
+
 ## Next action
 
-Open the Stage 2 entry gate: choose news source(s) covering US markets/macro - compare cost, latency, coverage in the decision log - then build the standalone sentiment pipeline (headlines → scores → `signals` table, zero trading code). The portal's Signals page is already wired to display them.
+Let the news pipeline accumulate a graded record through a few sessions; then Stage 2 exit gate (headlines flowing on schedule, scores logged, zero trading — review accuracy) and open Stage 3: backtest harness over the collected candles + signals.
 
 ## Stage progress
 
 | Stage | State |
 |---|---|
-| 1. MT5 demo connection | not started |
-| 2. News/sentiment pipeline | not started |
+| 1. MT5 demo connection | **PASSED 2026-08-06** |
+| 2. News/sentiment pipeline | **in progress 2026-08-06** - RSS+lexicon v1 live, record accumulating |
 | 3. Backtesting | not started |
 | 4. Decision engine + paper trading | not started |
 | 5. WhatsApp control layer | not started |

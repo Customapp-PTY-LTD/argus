@@ -245,14 +245,14 @@ class TrendAnalyzer:
               f"threshold {current:.2f} → {new:.2f}")
 
     def grade_due(self, batch: int = 20) -> int:
-        """Grade technical signals whose prediction horizon has passed:
-        forward return over the horizon, correct = same sign as the score.
-        Each signal is graded against its own recorded horizon."""
+        """Grade signals whose prediction horizon has passed — technical
+        and news alike: forward return over the horizon, correct = same
+        sign as the score. Each signal grades against its own horizon."""
         max_horizon = int(self._settings()["horizon_minutes"])
         deadline = _utc_now() - datetime.timedelta(minutes=1)
         due = self._supabase.select(
             "signals",
-            {"kind": "technical", "outcome_at": None,
+            {"kind": "in.(technical,news)", "outcome_at": None,
              "at": f"lte.{deadline.isoformat()}"},
             "id,at,score,instruments,horizon_minutes", order="at.asc", limit=batch) or []
 
