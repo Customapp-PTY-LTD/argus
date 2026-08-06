@@ -53,6 +53,7 @@ class Runner:
         # the run instead of on every restart.
         now = time.monotonic()
         self._last_due = {"self_tune": now, "learn": now}
+        self._broker_strikes = 0
 
     def _due(self, name: str, seconds: float) -> bool:
         now = time.monotonic()
@@ -352,6 +353,13 @@ class Runner:
             print(f"  PLAYBOOK: '{book['description']}' now "
                   f"{wins}W/{trades - wins}L, pnl {total_pnl:+.2f}")
 
+    async def _broker_work(self, rules: dict, instruments: list) -> None:
+        await self._sync_positions()
+        await self._manage_pilot_trades(rules)
+        await self._process_commands(rules)
+        await self._snapshot_if_moved()
+        await self._collect_candles(instruments)
+
     async def run(self) -> None:
         signal.signal(signal.SIGINT, self._handle_stop)
         signal.signal(signal.SIGTERM, self._handle_stop)
@@ -367,11 +375,23 @@ class Runner:
                     state, rules = self._beat_status()
                     instruments = rules.get("instruments") or []
                     if self._broker is not None:
-                        await self._sync_positions()
-                        await self._manage_pilot_trades(rules)
-                        await self._process_commands(rules)
-                        await self._snapshot_if_moved()
-                        await self._collect_candles(instruments)
+                        # Hard timeout: a wedged SDK call must never freeze
+                        # the watch (it silenced the heartbeat for 2.5h on
+                        # 2026-08-06). Three strikes → exit; launchd
+                        # respawns us with a fresh connection.
+                        try:
+                            await asyncio.wait_for(
+                                self._broker_work(rules, instruments),
+                                timeout=120)
+                            self._broker_strikes = 0
+                        except (asyncio.TimeoutError, TimeoutError):
+                            self._broker_strikes += 1
+                            print(f"  broker cycle timed out "
+                                  f"({self._broker_strikes}/3)")
+                            if self._broker_strikes >= 3:
+                                print("  broker wedged — standing down for "
+                                      "a clean respawn")
+                                return
                     # Economic calendar: refresh ~every 4h; the event guard
                     # is recomputed on analysis cycles so the pilot stands
                     # aside around high-impact releases.
