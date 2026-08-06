@@ -303,7 +303,8 @@ var _dataFunctions = function () {
                     exit: r.exit == null ? null : Number(r.exit),
                     pnl: Number(r.pnl || 0), currency: r.currency || 'USD',
                     holdHours: Number(r.hold_hours || 0), reason: r.reason,
-                    isTest: !!r.is_test
+                    isTest: !!r.is_test,
+                    origin: r.origin || (r.is_test ? 'test' : 'manual')
                 }));
             }
             const res = await serve(MOCK.trades.slice(0, limit));

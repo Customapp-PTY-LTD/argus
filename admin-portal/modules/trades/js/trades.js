@@ -5,11 +5,41 @@
  * will serve (docs/plan.md, Stage 5).
  */
 
+const AG_ORIGIN_STORE = 'argus_trades_origin';
+
+function agTradeOrigin() {
+    return localStorage.getItem(AG_ORIGIN_STORE) || 'bot';
+}
+
+function agFilterByOrigin(trades) {
+    const view = agTradeOrigin();
+    if (view === 'all') return trades;
+    if (view === 'manual') return trades.filter(t => t.origin !== 'bot');
+    return trades.filter(t => t.origin === 'bot');
+}
+
+function wireOriginFilter() {
+    const row = document.getElementById('agOriginFilter');
+    if (!row) return;
+    row.querySelectorAll('.ag-origin-btn').forEach(b =>
+        b.classList.toggle('active', b.dataset.origin === agTradeOrigin()));
+    if (row.dataset.wired) return;
+    row.dataset.wired = '1';
+    row.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-origin]');
+        if (!btn) return;
+        localStorage.setItem(AG_ORIGIN_STORE, btn.dataset.origin);
+        initializeTrades();
+    });
+}
+
 async function initializeTrades() {
-    const [trades, status] = await Promise.all([
+    const [allTrades, status] = await Promise.all([
         dataFunctions.getTrades({}),
         dataFunctions.getBotStatus()
     ]);
+    wireOriginFilter();
+    const trades = agFilterByOrigin(allTrades);
     renderTradeSummary(trades, status);
     renderTradesTable(trades);
 }
@@ -88,7 +118,10 @@ function renderTradesTable(trades) {
     const esc = dataFunctions.escapeHtml;
 
     if (!trades.length) {
-        body.innerHTML = '<tr><td colspan="10"><div class="ag-empty"><i class="fas fa-right-left"></i>The record is empty — Argus has not yet struck.</div></td></tr>';
+        const msg = agTradeOrigin() === 'bot'
+            ? 'Argus has not placed a trade yet — the pilot trades only strong signals (|score| ≥ 0.5). Its first trade will appear here with the signal that caused it.'
+            : 'Nothing here under this filter.';
+        body.innerHTML = '<tr><td colspan="10"><div class="ag-empty"><i class="fas fa-right-left"></i>' + msg + '</div></td></tr>';
         return;
     }
 
@@ -97,11 +130,15 @@ function renderTradesTable(trades) {
             ? '<span class="ag-chip ag-chip-long">long</span>'
             : '<span class="ag-chip ag-chip-short">short</span>';
         const pnlClass = t.pnl >= 0 ? 'ag-pos' : 'ag-neg';
-        const statusCell = t.isTest
-            ? '<span class="ag-chip ag-chip-flat" title="plumbing test — excluded from all statistics">test</span>'
+        const originChip = t.origin === 'bot'
+            ? '<span class="ag-chip ag-chip-info" title="argus traded this on its own signal">argus</span> '
+            : (t.origin === 'test'
+                ? '<span class="ag-chip ag-chip-flat" title="plumbing test — excluded from all statistics">test</span> '
+                : '');
+        const statusCell = originChip + (t.origin === 'test' ? ''
             : (t.closedAt
                 ? '<span class="ag-chip ag-chip-flat">closed</span>'
-                : '<span class="ag-chip ag-chip-amber">open</span>');
+                : '<span class="ag-chip ag-chip-amber">open</span>'));
         const openedCell = t.openedAt
             ? `<span title="${esc(dataFunctions.formatTimeAgo(t.openedAt))}">${esc(dataFunctions.formatClock(t.openedAt))}</span>`
             : '—';

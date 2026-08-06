@@ -95,6 +95,7 @@ async def consider(broker, supabase, rules: dict, signal: dict) -> bool:
         "currency": broker.account_currency or "USD",
         "opened_at": _utc_now(),
         "reason": reason,
+        "origin": "bot",
     })
     if signal.get("id"):
         supabase.update("signals", {"id": signal["id"]}, {"actioned": True})

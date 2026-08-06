@@ -147,6 +147,7 @@ async def open_trade(settings: dict, symbol: str, side: str, lots: float, reason
         "currency": info.get("currency", "USD"),
         "opened_at": _utc_now(),
         "reason": f"MANUAL: {reason}",
+        "origin": "manual",
     })
     _snapshot(supabase, await broker.account_information())
 

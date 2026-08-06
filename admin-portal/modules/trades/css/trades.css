@@ -1,5 +1,24 @@
 /* Trades module */
 
+.ag-origin-row { display: flex; gap: 0.3rem; margin-top: 0.9rem; }
+.ag-origin-btn {
+    font-family: var(--ag-font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
+    padding: 0.22rem 0.7rem;
+    border: 1px solid var(--ag-border);
+    border-radius: 5px;
+    background: none;
+    color: var(--ag-text-muted);
+    cursor: pointer;
+}
+.ag-origin-btn:hover { border-color: var(--ag-text-faint); color: var(--ag-text); }
+.ag-origin-btn.active {
+    color: var(--ag-accent);
+    border-color: var(--ag-accent);
+    background: var(--ag-accent-dim);
+}
+
 .ag-trades tbody tr[data-trade] { cursor: pointer; }
 
 .ag-trade-mono {
