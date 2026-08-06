@@ -19,6 +19,7 @@ Works without broker credentials too — degrades to a plain status heartbeat.
 import asyncio
 import datetime
 import signal
+import time
 
 from . import pilot
 from .analysis import TrendAnalyzer
@@ -46,6 +47,20 @@ class Runner:
         self._news_ok = False
         self._cycle = 0
         self._pilot_extensions = {}   # ref → last horizon-multiple logged
+        # Periodic work is scheduled by wall-clock, not cycle count — cycles
+        # stretch well past the interval when broker calls run slow. The two
+        # learning passes are seeded so they first fire a full period into
+        # the run instead of on every restart.
+        now = time.monotonic()
+        self._last_due = {"self_tune": now, "learn": now}
+
+    def _due(self, name: str, seconds: float) -> bool:
+        now = time.monotonic()
+        last = self._last_due.get(name)
+        if last is None or now - last >= seconds:
+            self._last_due[name] = now
+            return True
+        return False
 
     def _handle_stop(self, _signum, _frame):
         self._stopping = True
@@ -348,6 +363,7 @@ class Runner:
             while not self._stopping:
                 try:
                     self._cycle += 1
+                    cycle_start = time.monotonic()
                     state, rules = self._beat_status()
                     instruments = rules.get("instruments") or []
                     if self._broker is not None:
@@ -359,7 +375,7 @@ class Runner:
                     # Economic calendar: refresh ~every 4h; the event guard
                     # is recomputed on analysis cycles so the pilot stands
                     # aside around high-impact releases.
-                    if self._cycle % 720 == 2:
+                    if self._due("calendar", 4 * 3600):
                         try:
                             n = self._calendar.refresh()
                             print(f"  calendar: {n} USD events this week")
@@ -369,7 +385,7 @@ class Runner:
                     # predictions whose horizon has passed (~1/3min).
                     # Strong opinions may open PILOT trades (paper pilot —
                     # deliberate gate override, decision log 2026-08-06).
-                    if self._cycle % 3 == 0:
+                    if self._due("analysis", 60):
                         rules["_event_guard"] = self._calendar.guard_text()
                         for symbol in instruments:
                             emitted = self._analyzer.maybe_emit(symbol)
@@ -381,7 +397,7 @@ class Runner:
                                     print(f"  pilot error ({symbol}): {e}")
                     # Stage 2: news ingestion every ~3 minutes. Log + grade
                     # only — news earns a trading trigger via its record.
-                    if self._cycle % 9 == 1:
+                    if self._due("news", 180):
                         try:
                             self._news.poll()
                             self._news_ok = True
@@ -390,20 +406,21 @@ class Runner:
                             print(f"  news poll failed: {e}")
 
                     # The playbook learns from every closed bot trade.
-                    if self._cycle % 5 == 0:
+                    if self._due("bank", 90):
                         self._learn_from_closes()
 
-                    if self._cycle % 10 == 0:
+                    if self._due("grade", 120):
                         self._analyzer.grade_due()
-                    # Self-calibration: ~every 30 minutes, if enabled
-                    if self._cycle % 90 == 0:
+                    # Self-calibration: every 30 minutes, if enabled
+                    if self._due("self_tune", 1800):
                         self._analyzer.self_tune()
                     # Chart-analysis learning: hourly batch pass over the
-                    # graded record (offset so it never shares a cycle
-                    # with self-tune).
-                    if self._cycle % 180 == 45:
+                    # graded record.
+                    if self._due("learn", 3600):
                         self._analyzer.learn_weights()
-                    print(f"  {_utc_now()}  state={state}")
+                    elapsed = time.monotonic() - cycle_start
+                    slow = f"  (slow cycle {elapsed:.0f}s)" if elapsed > 45 else ""
+                    print(f"  {_utc_now()}  state={state}{slow}")
                 except (SupabaseError, BrokerError) as e:
                     print(f"  cycle error: {e}")
                 except Exception as e:
