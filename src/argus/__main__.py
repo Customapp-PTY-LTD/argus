@@ -50,8 +50,19 @@ def main():
 
     trade_sub.add_parser("positions", help="list open positions")
 
+    bt_parser = sub.add_parser(
+        "backtest", help="Stage 3 replay: simulated prediction over history")
+    bt_parser.add_argument("--days", type=int, default=5,
+                           help="how many days of 1m candles to replay (default 5)")
+
     args = parser.parse_args()
     settings = config.load()
+
+    if args.command == "backtest":
+        import asyncio
+        from . import backtest
+        asyncio.run(backtest.run(days=args.days))
+        return
 
     if args.command == "trade":
         from . import trading  # lazy: pulls in the MetaApi SDK

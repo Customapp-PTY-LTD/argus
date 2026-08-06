@@ -41,15 +41,26 @@ def setup_key(side: str, indicators: dict) -> tuple[str, str]:
 
 
 def playbook_verdict(supabase, key: str) -> dict | None:
-    """The setup's own record, or None if it has no verdict yet."""
+    """The setup's own record, or None if it has no verdict yet. The live
+    (broker-verified) record rules once it's thick enough; until then the
+    backtest record stands in — it needs 2× the trades to earn a verdict,
+    because simulated fills are cheaper than real ones."""
     row = supabase.select_one("playbook", {"setup_key": key}) or {}
     trades = int(row.get("trades") or 0)
-    if trades < PLAYBOOK_MIN_TRADES:
-        return None
-    wins = int(row.get("wins") or 0)
-    total_pnl = float(row.get("total_pnl") or 0)
-    return {"trades": trades, "wins": wins, "total_pnl": total_pnl,
-            "refuse": (wins / trades) < PLAYBOOK_MAX_WIN_RATE and total_pnl < 0}
+    if trades >= PLAYBOOK_MIN_TRADES:
+        wins = int(row.get("wins") or 0)
+        total_pnl = float(row.get("total_pnl") or 0)
+        return {"trades": trades, "wins": wins, "total_pnl": total_pnl,
+                "basis": "live",
+                "refuse": (wins / trades) < PLAYBOOK_MAX_WIN_RATE and total_pnl < 0}
+    bt_trades = int(row.get("bt_trades") or 0)
+    if bt_trades >= PLAYBOOK_MIN_TRADES * 2:
+        bt_wins = int(row.get("bt_wins") or 0)
+        bt_ret = float(row.get("bt_return_pct") or 0)
+        return {"trades": bt_trades, "wins": bt_wins, "total_pnl": bt_ret,
+                "basis": "backtest",
+                "refuse": (bt_wins / bt_trades) < PLAYBOOK_MAX_WIN_RATE and bt_ret < 0}
+    return None
 
 
 async def execute_override(broker, supabase, rules: dict, instrument: str,
@@ -175,8 +186,10 @@ async def consider(broker, supabase, rules: dict, signal: dict) -> bool:
             "action": "skip",
             "detail": (f"PLAYBOOK refused '{setup_desc}': this setup is "
                        f"{verdict['wins']}W/{verdict['trades'] - verdict['wins']}L "
-                       f"for {verdict['total_pnl']:+.2f} — argus has learned "
-                       f"not to take it"),
+                       f"for {verdict['total_pnl']:+.2f}"
+                       f"{'%' if verdict['basis'] == 'backtest' else ''} "
+                       f"on the {verdict['basis']} record — argus has "
+                       f"learned not to take it"),
             "signal_id": signal.get("id"),
         })
         print(f"  PLAYBOOK refused {side} {symbol}: {key} "

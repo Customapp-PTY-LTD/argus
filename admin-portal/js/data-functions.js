@@ -335,6 +335,9 @@ var _dataFunctions = function () {
                 trades: Number(r.trades),
                 wins: Number(r.wins),
                 totalPnl: Number(r.total_pnl),
+                btTrades: Number(r.bt_trades || 0),
+                btWins: Number(r.bt_wins || 0),
+                btReturnPct: Number(r.bt_return_pct || 0),
                 updatedAt: Date.parse(r.updated_at)
             }));
         },

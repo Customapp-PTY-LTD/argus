@@ -1,6 +1,6 @@
 # Status
 
-**Current stage:** Stage 2 IN PROGRESS (2026-08-06) - RSS+lexicon news pipeline live, accumulating its graded record. Stage 1 PASSED. Stage 4 partially live early via the logged paper-pilot gate override.
+**Current stage:** Stage 3 OPENED (2026-08-06) - replay harness built and first runs complete. Stage 2 in progress (news record accumulating). Stage 1 PASSED. Stage 4 partially live early via the logged paper-pilot gate override.
 **Mode:** Demo only - no real money anywhere in this project yet
 **Last updated:** 2026-08-06
 
@@ -19,6 +19,7 @@
 - **Self-calibration live (2026-08-06):** argus adjusts its own trade threshold from its last 20 graded opinions (±0.05 steps, bounds 0.25–0.70, every move logged as a decision). Toggle on the Bot Brain page.
 - **Learn mode complete (2026-08-06):** three learning loops running - confidence calibration (~30 min), evidence-weight learning (hourly, now over four indicators incl. the new **structure** reading: 2h support/resistance/breakouts), and **the playbook** - every bot trade fingerprinted by its setup, closed P&L banked against it, proven-loser setups refused. Bot Brain page shows the playbook.
 - **Economic calendar live (2026-08-06):** ForexFactory weekly feed → `econ_events`; pilot stands aside ±10/5 min around high-impact US releases; dashboard lists upcoming movers. NFP trio lands 2026-08-07 12:30 UTC - first live test of the event guard.
+- **Stage 3 replay harness live (2026-08-06):** `python -m argus backtest --days N` - backfills 1m candles, replays the live analyzer over history, grades every simulated opinion, re-weights evidence, picks the trade threshold from accuracy-by-conviction, seeds the playbook's separate bt_* columns. First verdict (this week's data): 5m horizon = NO EDGE (49% accuracy, -5.0%); horizon sweep found the edge at 60m (57% accuracy, 60% at conviction >=0.65, +3.71% sim net) → adopted: 60m horizon, 30m cooldown, 0.60 threshold. Run recorded in `backtests`.
 
 ## Next action
 

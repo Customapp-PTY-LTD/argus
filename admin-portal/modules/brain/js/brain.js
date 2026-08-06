@@ -27,19 +27,25 @@ async function hydratePlaybook() {
         return;
     }
     wrap.innerHTML = '<div class="table-responsive"><table class="table table-sm ag-table mb-0">' +
-        '<thead><tr><th>Setup</th><th>Record</th><th>Net P&amp;L</th><th>Verdict</th></tr></thead><tbody>' +
+        '<thead><tr><th>Setup</th><th>Live record</th><th>Live P&amp;L</th>' +
+        '<th>Backtest record</th><th>Backtest net %</th><th>Verdict</th></tr></thead><tbody>' +
         rows.map(r => {
-            const losses = r.trades - r.wins;
-            const refuse = r.trades >= 5 && (r.wins / r.trades) < 0.35 && r.totalPnl < 0;
-            const verdict = refuse
-                ? '<span class="ag-chip ag-chip-short">avoids this setup</span>'
-                : r.trades >= 5
+            const liveRefuse = r.trades >= 5 && (r.wins / r.trades) < 0.35 && r.totalPnl < 0;
+            const btRefuse = r.trades < 5 && r.btTrades >= 10 &&
+                (r.btWins / r.btTrades) < 0.35 && r.btReturnPct < 0;
+            const verdict = liveRefuse || btRefuse
+                ? '<span class="ag-chip ag-chip-short">avoids this setup' +
+                  (btRefuse ? ' (backtest)' : '') + '</span>'
+                : (r.trades >= 5 || r.btTrades >= 10)
                     ? '<span class="ag-chip ag-chip-long">keeps trading it</span>'
-                    : '<span class="ag-chip ag-chip-flat">learning (' + r.trades + '/5)</span>';
+                    : '<span class="ag-chip ag-chip-flat">learning (' + r.trades + '/5 live)</span>';
             const pnlCls = r.totalPnl > 0 ? 'ag-pos' : (r.totalPnl < 0 ? 'ag-neg' : '');
+            const btCls = r.btReturnPct > 0 ? 'ag-pos' : (r.btReturnPct < 0 ? 'ag-neg' : '');
             return '<tr><td>' + esc(r.description) + '</td>' +
-                '<td>' + r.wins + 'W · ' + losses + 'L</td>' +
+                '<td>' + r.wins + 'W · ' + (r.trades - r.wins) + 'L</td>' +
                 '<td class="' + pnlCls + '">' + dataFunctions.formatMoney(r.totalPnl, r.currency || 'USD') + '</td>' +
+                '<td>' + (r.btTrades ? r.btWins + 'W · ' + (r.btTrades - r.btWins) + 'L' : '—') + '</td>' +
+                '<td class="' + btCls + '">' + (r.btTrades ? (r.btReturnPct >= 0 ? '+' : '') + r.btReturnPct.toFixed(2) + '%' : '—') + '</td>' +
                 '<td>' + verdict + '</td></tr>';
         }).join('') + '</tbody></table></div>';
 }
