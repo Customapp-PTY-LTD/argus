@@ -26,6 +26,16 @@ def _utc_now() -> str:
     return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
+def sized_lots(spec: dict, rules: dict) -> float:
+    """Broker minimum volume scaled by the exposure multiplier
+    (risk_settings.lot_multiplier), snapped to the volume step."""
+    min_vol = float(spec.get("minVolume") or 0.01)
+    step = float(spec.get("volumeStep") or min_vol)
+    multiplier = max(1.0, float(rules.get("lot_multiplier") or 1))
+    lots = min_vol * multiplier
+    return max(min_vol, round(round(lots / step) * step, 2))
+
+
 def setup_key(side: str, indicators: dict) -> tuple[str, str]:
     """Fingerprint the chart setup a trade is taken in: side, trend
     direction, structure. Coarse on purpose — few cells means each setup
@@ -84,7 +94,7 @@ async def execute_override(broker, supabase, rules: dict, instrument: str,
         return ("rejected", f"{len(positions)} open positions (max {max_positions})")
 
     spec = await broker.symbol_spec(instrument)
-    lots = float(spec.get("minVolume") or 0.01)
+    lots = sized_lots(spec, rules)
     digits = int(spec.get("digits", 2))
     quote = await broker.price(instrument)
     market_price = float(quote["ask"] if side == "long" else quote["bid"])
@@ -197,7 +207,7 @@ async def consider(broker, supabase, rules: dict, signal: dict) -> bool:
         return False
 
     spec = await broker.symbol_spec(symbol)
-    lots = float(spec.get("minVolume") or 0.01)
+    lots = sized_lots(spec, rules)
     digits = int(spec.get("digits", 2))
 
     quote = await broker.price(symbol)

@@ -443,6 +443,7 @@ var _dataFunctions = function () {
                         defaultTpPct: Number(data.default_tp_pct ?? 0.75),
                         pilotEnabled: !!data.pilot_enabled,
                         pilotMinScore: Number(data.pilot_min_score ?? 0.5),
+                        lotMultiplier: Number(data.lot_multiplier ?? 1),
                         instruments: data.instruments || [],
                         tradingWindow: {
                             start: data.trading_window_start,
@@ -476,6 +477,7 @@ var _dataFunctions = function () {
                         default_sl_pct: settings.defaultSlPct,
                         default_tp_pct: settings.defaultTpPct,
                         pilot_min_score: settings.pilotMinScore,
+                        lot_multiplier: settings.lotMultiplier,
                         pilot_enabled: settings.pilotEnabled,
                         instruments: settings.instruments,
                         trading_window_start: settings.tradingWindow.start,

@@ -43,6 +43,7 @@ function fillRiskForm(s) {
     set('agDefaultSl', s.defaultSlPct);
     set('agDefaultTp', s.defaultTpPct);
     set('agPilotMinScore', s.pilotMinScore);
+    set('agLotMultiplier', s.lotMultiplier);
     const pilotEl = document.getElementById('agPilotEnabled');
     if (pilotEl) pilotEl.checked = !!s.pilotEnabled;
     set('agWindowStart', s.tradingWindow.start);
@@ -71,6 +72,7 @@ async function onRiskFormSubmit(e) {
         defaultSlPct: num('agDefaultSl'),
         defaultTpPct: num('agDefaultTp'),
         pilotMinScore: num('agPilotMinScore'),
+        lotMultiplier: num('agLotMultiplier'),
         pilotEnabled: document.getElementById('agPilotEnabled').checked,
         instruments: AG_ALL_INSTRUMENTS.filter(inst => {
             const el = document.getElementById('agInst-' + inst);

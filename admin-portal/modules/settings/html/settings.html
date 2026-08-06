@@ -29,6 +29,14 @@
                             <input type="number" class="form-control" id="agSentimentThreshold" min="0.1" max="0.9" step="0.05" required>
                         </div>
                         <div class="col-6 ag-field">
+                            <label class="form-label" for="agLotMultiplier">Exposure multiplier <i class="fas fa-circle-question ag-help" role="button" aria-label="What is this?"></i></label>
+                            <input type="number" class="form-control" id="agLotMultiplier" min="1" max="50" step="1" required>
+                            <div class="ag-field-help" hidden>Every self-directed trade is sized at the broker's
+                            minimum volume × this number. At 1× a good 6-hour trade makes a few dollars; at 10×
+                            it makes ~$50 — <strong>and a bad one loses ~$45</strong>. Wins and losses scale
+                            together, always. Raise it only as far as the drawdowns stay comfortable.</div>
+                        </div>
+                        <div class="col-6 ag-field">
                             <label class="form-label" for="agPilotMinScore">Trade threshold (0–1) <i class="fas fa-circle-question ag-help" role="button" aria-label="What is this?"></i></label>
                             <input type="number" class="form-control" id="agPilotMinScore" min="0.05" max="0.9" step="0.05" required>
                             <div class="ag-field-help" hidden>How strong argus's conviction (−1 to +1) must be before it <strong>trades</strong> a signal on its own. Lower = more trades from weaker leans; higher = only strong convictions trade. Different from the Bot Brain's opinion threshold, which only governs when it speaks.</div>
