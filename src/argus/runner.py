@@ -223,6 +223,30 @@ class Runner:
             self._pilot_extensions.pop(ref, None)
             print(f"  PILOT exit {ref}: {verdict} → pnl={deal.get('profit')}")
 
+    async def _process_commands(self, rules: dict) -> None:
+        """Portal-filed orders (the command queue): execute and answer."""
+        rows = self._supabase.select(
+            "commands", {"status": "pending"},
+            "id,kind,instrument,side", order="at.asc", limit=5) or []
+        for command in rows:
+            status, result = "rejected", f"unknown command kind {command.get('kind')}"
+            try:
+                if command["kind"] == "open_override":
+                    brain = self._supabase.select_one(
+                        "brain_state", {"symbol": command["instrument"]}, "score")
+                    score = float(brain["score"]) if brain else None
+                    side = command.get("side") or ("long" if (score or 0) >= 0 else "short")
+                    status, result = await pilot.execute_override(
+                        self._broker, self._supabase, rules,
+                        command["instrument"], side, score)
+            except Exception as e:
+                status, result = "rejected", f"error: {e}"
+            self._supabase.update("commands", {"id": command["id"]}, {
+                "status": status, "result": result, "processed_at": _utc_now(),
+            })
+            print(f"  command #{command['id']} {command['kind']} "
+                  f"{command['instrument']}: {status} — {result}")
+
     async def _snapshot_if_moved(self) -> None:
         info = await self._broker.account_information()
         equity = float(info.get("equity", 0))
@@ -286,6 +310,7 @@ class Runner:
                     if self._broker is not None:
                         await self._sync_positions()
                         await self._manage_pilot_trades(rules)
+                        await self._process_commands(rules)
                         await self._snapshot_if_moved()
                         await self._collect_candles(instruments)
                     # Chart-trend analysis: form opinions (~1/min), grade

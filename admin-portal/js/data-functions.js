@@ -355,6 +355,16 @@ var _dataFunctions = function () {
             return error ? { success: false, error: error.message } : { success: true };
         },
 
+        /** File an override: trade the bot's lean despite the threshold.
+         *  The runner executes it within a cycle (~20s). */
+        requestOverride: async function (instrument, side) {
+            if (!this.isLive()) return { success: false, error: 'no backend' };
+            const { error } = await this.getSupabase()
+                .from('commands')
+                .insert({ kind: 'open_override', instrument: instrument, side: side });
+            return error ? { success: false, error: error.message } : { success: true };
+        },
+
         /** The header kill switch — targeted flip, nothing else touched. */
         setKillSwitch: async function (engaged) {
             if (!this.isLive()) return { success: false, error: 'no backend' };

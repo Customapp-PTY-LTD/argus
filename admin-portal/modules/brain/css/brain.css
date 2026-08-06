@@ -78,6 +78,21 @@
 
 .ag-brain-note { font-family: var(--ag-font-mono); font-size: 0.72rem; color: var(--ag-long); }
 .ag-help { color: var(--ag-text-faint); font-size: 0.68rem; cursor: help; }
+.ag-override-btn {
+    display: block;
+    margin-top: 0.5rem;
+    font-family: var(--ag-font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.05em;
+    padding: 0.22rem 0.6rem;
+    border: 1px solid var(--ag-accent);
+    border-radius: 5px;
+    background: none;
+    color: var(--ag-accent);
+    cursor: pointer;
+}
+.ag-override-btn:hover { background: var(--ag-accent-dim); }
+.ag-override-btn:disabled { opacity: 0.7; cursor: default; }
 [title] > .form-label { cursor: help; }
 .ag-brain-hint { font-size: 0.78rem; color: var(--ag-text-faint); margin: 0; }
 .ag-brain-accuracy {

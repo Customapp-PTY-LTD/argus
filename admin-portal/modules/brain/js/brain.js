@@ -51,6 +51,19 @@ async function hydrateBrainCards() {
         return;
     }
 
+    if (!wrap.dataset.overrideWired) {
+        wrap.dataset.overrideWired = '1';
+        wrap.addEventListener('click', async (e) => {
+            const btn = e.target.closest('.ag-override-btn');
+            if (!btn) return;
+            btn.disabled = true;
+            const r = await dataFunctions.requestOverride(btn.dataset.symbol, btn.dataset.side);
+            btn.textContent = r.success
+                ? 'override filed — argus executes within ~20s'
+                : 'failed: ' + r.error;
+        });
+    }
+
     wrap.innerHTML = states.map(s => {
         const width = Math.min(50, Math.abs(s.score) * 50);
         const dir = s.score >= 0 ? 'pos' : 'neg';
@@ -75,7 +88,17 @@ async function hydrateBrainCards() {
                     <div class="ag-brain-track"><div class="ag-brain-fill ${dir}" style="width:${width}%"></div></div>
                     <div class="ag-brain-summary">${esc(s.summary)}</div>
                     <div class="ag-brain-indicators">${rows}</div>
-                    <div class="ag-brain-stance">${esc(tradeStance(s))}</div>
+                    <div class="ag-brain-stance">${esc(tradeStance(s))}${
+                        rules && rules.pilotEnabled && !rules.killSwitch &&
+                        !openBot.has(s.symbol) && Math.abs(s.score) < rules.pilotMinScore &&
+                        Math.abs(s.score) >= 0.05
+                            ? `<button type="button" class="ag-override-btn" data-symbol="${esc(s.symbol)}"
+                                       data-side="${s.score >= 0 ? 'long' : 'short'}"
+                                       title="Overrule the threshold: argus trades this ${s.score >= 0 ? 'long' : 'short'} lean at minimum size with full exit discipline">
+                                   Override — trade this ${s.score >= 0 ? 'long' : 'short'} lean
+                               </button>`
+                            : ''
+                    }</div>
                 </div>
             </div>`;
     }).join('');

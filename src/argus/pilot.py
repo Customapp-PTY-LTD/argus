@@ -22,6 +22,68 @@ def _utc_now() -> str:
     return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
+async def execute_override(broker, supabase, rules: dict, instrument: str,
+                           side: str, brain_score: float | None) -> tuple:
+    """A human overrules the bot's refusal: trade its current lean at
+    minimum size with full exit discipline. Guardrails still bind.
+    Returns (status, result_text) for the command row."""
+    if rules.get("kill_switch"):
+        return ("rejected", "kill switch engaged")
+    instruments = rules.get("instruments") or []
+    if instruments and instrument not in instruments:
+        return ("rejected", f"{instrument} not in watched instruments")
+    open_rows = supabase.select(
+        "trades", {"closed_at": None, "instrument": instrument}, "reason") or []
+    if any((row.get("reason") or "").startswith(("PILOT", "OVERRIDE"))
+           for row in open_rows):
+        return ("rejected", f"argus already holds a position on {instrument}")
+    positions = await broker.positions()
+    max_positions = rules.get("max_open_positions") or 0
+    if max_positions and len(positions) >= max_positions:
+        return ("rejected", f"{len(positions)} open positions (max {max_positions})")
+
+    spec = await broker.symbol_spec(instrument)
+    lots = float(spec.get("minVolume") or 0.01)
+    digits = int(spec.get("digits", 2))
+    quote = await broker.price(instrument)
+    market_price = float(quote["ask"] if side == "long" else quote["bid"])
+    stop_loss, take_profit = derive_exits(
+        side, market_price,
+        float(rules.get("default_sl_pct") or 0.5),
+        float(rules.get("default_tp_pct") or 0.75),
+        digits)
+
+    result = await broker.market_order(instrument, side, lots, stop_loss, take_profit)
+    position_id = str(result.get("positionId") or result.get("orderId"))
+    position = await broker.get_position(position_id)
+    entry = position.get("openPrice")
+
+    score_note = ("" if brain_score is None
+                  else f"; bot conviction was {brain_score:+.2f}")
+    reason = (f"OVERRIDE: human overruled the threshold and traded the "
+              f"{side} lean{score_note}")
+    supabase.insert("decisions", {
+        "instrument": instrument,
+        "action": "open-long" if side == "long" else "open-short",
+        "detail": reason,
+    })
+    supabase.insert("trades", {
+        "ref": position_id,
+        "instrument": instrument,
+        "side": side,
+        "lots": lots,
+        "entry": entry,
+        "sl": stop_loss,
+        "tp": take_profit,
+        "currency": broker.account_currency or "USD",
+        "opened_at": _utc_now(),
+        "reason": reason,
+        "origin": "bot",   # argus executes it; time-decay lifecycle applies
+    })
+    print(f"  OVERRIDE opened {side} {lots} {instrument} @ {entry}")
+    return ("done", f"opened {side} {lots} {instrument} @ {entry} (position {position_id})")
+
+
 async def consider(broker, supabase, rules: dict, signal: dict) -> bool:
     """Called by the runner when the analyzer emits a signal. Returns True
     if a pilot trade was opened."""
