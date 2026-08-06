@@ -40,6 +40,7 @@ class Runner:
         self._last_equity = None
         self._analyzer = TrendAnalyzer(supabase)
         self._cycle = 0
+        self._pilot_extensions = {}   # ref → last horizon-multiple logged
 
     def _handle_stop(self, _signum, _frame):
         self._stopping = True
@@ -115,6 +116,11 @@ class Runner:
             })
             print(f"  finalized broker-side exit: {ref} pnl={deal.get('profit')}")
 
+    # The horizon is an estimate, not a guillotine: at expiry the bot may
+    # extend a trade while its live conviction still backs the direction.
+    EXTEND_MIN_CONVICTION = 0.30   # |brain score| in trade direction to extend
+    MAX_LIFETIME_FACTOR = 3.0      # hard cap: no trade outlives 3× its horizon
+
     async def _manage_pilot_trades(self, rules: dict) -> None:
         """Time-decay exits: profit AND elapsed time decide together.
         For each open signal trade, with horizon H, target T% and stop S%:
@@ -122,7 +128,10 @@ class Runner:
              (time spent erodes how much patience a gain deserves)
           2. past 75% of H and losing ≥ half the stop → cut it
              (a losing thesis doesn't earn the full horizon)
-          3. past 100% of H → close regardless (conviction expired)
+          3. past 100% of H → consult the live brain: conviction still in the
+             trade's direction (≥ EXTEND_MIN_CONVICTION) grants an extension,
+             logged as a 'hold' decision; faded conviction closes it
+          4. past MAX_LIFETIME_FACTOR × H → close regardless
         Broker-side SL/TP still guard the extremes in between cycles."""
         rows = self._supabase.select(
             "trades",
@@ -136,6 +145,8 @@ class Runner:
         sl_pct = float(rules.get("default_sl_pct") or 0.5)
         positions = {str(p.get("id")): p for p in await self._broker.positions()}
         now_dt = datetime.datetime.now(datetime.timezone.utc)
+        brain_rows = self._supabase.select("brain_state", columns="symbol,score") or []
+        brain_scores = {r["symbol"]: float(r["score"]) for r in brain_rows}
 
         for row in rows:
             ref = str(row["ref"])
@@ -156,8 +167,32 @@ class Runner:
             profit_pct = (current - entry) / entry * 100 * direction
 
             verdict = None
-            if elapsed_frac >= 1.0:
-                verdict = (f"horizon expired ({horizon_min}m) at {profit_pct:+.3f}%")
+            if elapsed_frac >= self.MAX_LIFETIME_FACTOR:
+                verdict = (f"lifetime cap ({self.MAX_LIFETIME_FACTOR:.0f}× horizon) "
+                           f"reached at {profit_pct:+.3f}%")
+            elif elapsed_frac >= 1.0:
+                conviction = brain_scores.get(row["instrument"])
+                direction_score = (conviction or 0) * direction
+                if conviction is not None and direction_score >= self.EXTEND_MIN_CONVICTION:
+                    # The estimate is overruled: belief holds, trade lives on.
+                    multiple = int(elapsed_frac)
+                    if self._pilot_extensions.get(ref) != multiple:
+                        self._pilot_extensions[ref] = multiple
+                        self._supabase.insert("decisions", {
+                            "instrument": row.get("instrument", "?"),
+                            "action": "hold",
+                            "detail": (f"PILOT extension: horizon reached at "
+                                       f"{profit_pct:+.3f}% but conviction still "
+                                       f"{direction_score:+.2f} in the trade's "
+                                       f"direction — letting it run "
+                                       f"({elapsed_frac:.1f}× of max "
+                                       f"{self.MAX_LIFETIME_FACTOR:.0f}×)"),
+                        })
+                        print(f"  PILOT extension {ref}: conviction holds "
+                              f"({direction_score:+.2f}), {elapsed_frac:.1f}× horizon")
+                    continue
+                verdict = (f"horizon expired ({horizon_min}m) at {profit_pct:+.3f}%, "
+                           f"conviction faded ({(conviction or 0):+.2f})")
             elif elapsed_frac >= 0.75 and profit_pct <= -(sl_pct / 2):
                 verdict = (f"time-decay cut: {elapsed_frac:.0%} of horizon gone, "
                            f"{profit_pct:+.3f}% ≤ half the stop")
@@ -185,6 +220,7 @@ class Runner:
                 "action": "close",
                 "detail": f"PILOT exit — {verdict}; realized {deal.get('profit')}",
             })
+            self._pilot_extensions.pop(ref, None)
             print(f"  PILOT exit {ref}: {verdict} → pnl={deal.get('profit')}")
 
     async def _snapshot_if_moved(self) -> None:
