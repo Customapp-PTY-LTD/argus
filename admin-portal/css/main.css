@@ -719,6 +719,21 @@ main.ag-main {
 }
 .ag-chart-tip .tip-label { color: var(--ag-text-muted); display: block; font-size: 0.64rem; }
 
+/* Click-to-reveal field help (the ⓘ buttons) */
+.ag-help { color: var(--ag-text-faint); font-size: 0.7rem; cursor: pointer; }
+.ag-help:hover { color: var(--ag-accent); }
+.ag-field-help {
+    margin-top: 0.45rem;
+    padding: 0.55rem 0.7rem;
+    background: var(--ag-panel-2);
+    border: 1px solid var(--ag-border-soft);
+    border-radius: 6px;
+    font-size: 0.78rem;
+    color: var(--ag-text-muted);
+    text-transform: none;
+    letter-spacing: normal;
+}
+
 /* Override button — the human overrules the bot's refusal to trade */
 .ag-override-btn {
     display: inline-block;

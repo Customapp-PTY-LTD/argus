@@ -81,6 +81,15 @@ $(document).ready(async function () {
 
     await _appRouter.init();
 
+    // Click-to-reveal help: any ⓘ toggles its field's explanation panel
+    document.addEventListener('click', (e) => {
+        const icon = e.target.closest('.ag-help');
+        if (!icon) return;
+        const field = icon.closest('.ag-field');
+        const panel = field && field.querySelector('.ag-field-help');
+        if (panel) panel.hidden = !panel.hidden;
+    });
+
     // ── Data refresh: every 30s while the tab is visible, plus the topbar
     // button. The runner writes new numbers every cycle; this reads them.
     // Auto-refresh skips Risk & Settings so it never clobbers form edits.

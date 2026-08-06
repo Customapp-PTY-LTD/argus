@@ -16,37 +16,43 @@
                 <div class="ag-panel-title"><i class="fas fa-sliders"></i> Tune the thinking</div>
                 <form id="agBrainForm">
                     <div class="row g-3">
-                        <div class="col-6" title="How sure the bot must be before it voices an opinion. Its conviction runs from -1 (certain the price falls) to +1 (certain it rises). Below this strength it stays silent. Low = chatty, high = only speaks when convinced. Example: 0.2 = speaks often; 0.6 = only strong convictions.">
-                            <label class="form-label" for="agBrainMinOpinion">Opinion threshold (0–1) <i class="fas fa-circle-question ag-help"></i></label>
+                        <div class="col-6 ag-field">
+                            <label class="form-label" for="agBrainMinOpinion">Opinion threshold (0–1) <i class="fas fa-circle-question ag-help" role="button" aria-label="What is this?"></i></label>
                             <input type="number" class="form-control" id="agBrainMinOpinion" min="0.05" max="0.9" step="0.05" required>
+                            <div class="ag-field-help" hidden>How sure the bot must be before it <strong>voices an opinion</strong>. Its conviction runs from −1 (certain the price falls) to +1 (certain it rises). Below this strength it stays silent. Low = chatty, high = only speaks when convinced. Example: 0.2 speaks often; 0.6 only on strong convictions.</div>
                         </div>
-                        <div class="col-6" title="How far ahead each opinion predicts — and how long its trades normally live. With 5 minutes, an opinion means 'price moves my way within 5 minutes', and a trade closes when those 5 minutes are up. It's an estimate, not a guillotine: if the bot still believes at expiry, it extends the trade, up to 3× this number.">
-                            <label class="form-label" for="agBrainHorizon">Prediction horizon (min) <i class="fas fa-circle-question ag-help"></i></label>
+                        <div class="col-6 ag-field">
+                            <label class="form-label" for="agBrainHorizon">Prediction horizon (min) <i class="fas fa-circle-question ag-help" role="button" aria-label="What is this?"></i></label>
                             <input type="number" class="form-control" id="agBrainHorizon" min="5" max="240" step="5" required>
+                            <div class="ag-field-help" hidden>How far ahead each opinion predicts — and how long its trades normally live. With 5 minutes, an opinion means "price moves my way within 5 minutes", and a trade closes when the 5 minutes are up. It's an estimate, not a guillotine: if the bot still believes at expiry, it extends the trade, up to 3× this number.</div>
                         </div>
-                        <div class="col-6" title="Quiet time between opinions on the same instrument, so the bot doesn't spam near-identical signals every minute. It breaks the silence early only if its view flips direction or strengthens sharply.">
-                            <label class="form-label" for="agBrainCooldown">Signal cooldown (min) <i class="fas fa-circle-question ag-help"></i></label>
+                        <div class="col-6 ag-field">
+                            <label class="form-label" for="agBrainCooldown">Signal cooldown (min) <i class="fas fa-circle-question ag-help" role="button" aria-label="What is this?"></i></label>
                             <input type="number" class="form-control" id="agBrainCooldown" min="1" max="120" step="1" required>
+                            <div class="ag-field-help" hidden>Quiet time between opinions on the same instrument, so the bot doesn't spam near-identical signals every minute. It breaks the silence early only if its view flips direction or strengthens sharply.</div>
                         </div>
                         <div class="col-12"><hr class="my-1"></div>
-                        <div class="col-4" title="How much the trend evidence counts: the 20-minute average price vs the 50-minute average. When the short average sits above the long one, the market is drifting up. This is the bot's steadiest, slowest signal.">
-                            <label class="form-label" for="agBrainWTrend">Trend weight <i class="fas fa-circle-question ag-help"></i></label>
+                        <div class="col-4 ag-field">
+                            <label class="form-label" for="agBrainWTrend">Trend weight <i class="fas fa-circle-question ag-help" role="button" aria-label="What is this?"></i></label>
                             <input type="number" class="form-control" id="agBrainWTrend" min="0" max="1" step="0.05" required>
+                            <div class="ag-field-help" hidden>How much the <strong>trend</strong> evidence counts: the 20-minute average price vs the 50-minute average. Short average above the long one = the market is drifting up. The bot's steadiest, slowest signal.</div>
                         </div>
-                        <div class="col-4" title="How much RSI counts: a 0–100 pressure gauge. High (70+) = market recently bought hard, possibly overstretched; low (30-) = sold hard. The bot reads distance from the neutral 50 as directional pressure.">
-                            <label class="form-label" for="agBrainWRsi">RSI weight <i class="fas fa-circle-question ag-help"></i></label>
+                        <div class="col-4 ag-field">
+                            <label class="form-label" for="agBrainWRsi">RSI weight <i class="fas fa-circle-question ag-help" role="button" aria-label="What is this?"></i></label>
                             <input type="number" class="form-control" id="agBrainWRsi" min="0" max="1" step="0.05" required>
+                            <div class="ag-field-help" hidden>How much <strong>RSI</strong> counts: a 0–100 pressure gauge. High (70+) = the market recently bought hard, possibly overstretched; low (30−) = sold hard. The bot reads distance from the neutral 50 as directional pressure.</div>
                         </div>
-                        <div class="col-4" title="How much raw momentum counts: simply how far price moved in the last 30 minutes. The bot's fastest, twitchiest signal — heavy weighting here makes it react hard to sudden moves.">
-                            <label class="form-label" for="agBrainWMomentum">Momentum weight <i class="fas fa-circle-question ag-help"></i></label>
+                        <div class="col-4 ag-field">
+                            <label class="form-label" for="agBrainWMomentum">Momentum weight <i class="fas fa-circle-question ag-help" role="button" aria-label="What is this?"></i></label>
                             <input type="number" class="form-control" id="agBrainWMomentum" min="0" max="1" step="0.05" required>
+                            <div class="ag-field-help" hidden>How much raw <strong>momentum</strong> counts: simply how far price moved in the last 30 minutes. The fastest, twitchiest signal — weight it heavily and the bot reacts hard to sudden moves.</div>
                         </div>
                         <div class="col-12 d-flex align-items-center gap-3">
                             <button type="submit" class="btn btn-primary btn-sm">Save corrections</button>
                             <span id="agBrainSaveNote" class="ag-brain-note"></span>
                         </div>
                         <div class="col-12">
-                            <p class="ag-brain-hint">Hover any ⓘ for what a setting means. The three
+                            <p class="ag-brain-hint">Click any ⓘ for what a setting means. The three
                             weights are how the bot splits its attention between kinds of evidence —
                             they're normalized automatically, so only their ratio matters. Changes
                             take effect on the bot's next pass (~20s).</p>
