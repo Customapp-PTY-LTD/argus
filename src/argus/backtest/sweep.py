@@ -46,6 +46,20 @@ def _utc_now():
     return datetime.datetime.now(datetime.timezone.utc)
 
 
+def _insert_retry(supabase, table, rows, on_conflict, attempts: int = 4):
+    """Bulk history uploads hit transient connection resets — retry with
+    backoff instead of dying mid-backfill."""
+    from ..storage.supabase_client import SupabaseError
+    for attempt in range(attempts):
+        try:
+            return supabase.insert(table, rows, on_conflict=on_conflict)
+        except SupabaseError as e:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(3 * (attempt + 1))
+            print(f"  retrying {table} insert after: {e}")
+
+
 def weight_grid():
     """Coarse simplex of the four evidence weights, deduped after
     normalization."""
@@ -87,8 +101,8 @@ async def deep_backfill(supabase, account, max_pages: int = 60) -> None:
                                  "close": c.get("close"),
                                  "tick_volume": c.get("tickVolume")})
                 for i in range(0, len(rows), 500):
-                    supabase.insert("market_candles", rows[i:i + 500],
-                                    on_conflict="symbol,timeframe,time")
+                    _insert_retry(supabase, "market_candles", rows[i:i + 500],
+                                  on_conflict="symbol,timeframe,time")
                 total += len(rows)
                 if len(candles) < 1000:
                     break
