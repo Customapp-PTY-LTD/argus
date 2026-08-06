@@ -25,11 +25,16 @@ function renderTradeSummary(trades, status) {
         }
     };
 
-    const open = trades.filter(t => !t.closedAt);
-    const closed = trades.filter(t => t.closedAt);
+    // Test trades (plumbing round-trips) are visible in the table but count
+    // toward NO statistic — they are not trading performance.
+    const real = trades.filter(t => !t.isTest);
+    const open = real.filter(t => !t.closedAt);
+    const closed = real.filter(t => t.closedAt);
+    const tests = trades.length - real.length;
 
-    set('agTradeCount', String(trades.length));
-    set('agTradeCountMeta', open.length + ' open · ' + closed.length + ' closed');
+    set('agTradeCount', String(real.length));
+    set('agTradeCountMeta', open.length + ' open · ' + closed.length + ' closed' +
+        (tests ? ' · ' + tests + ' test' : ''));
 
     // Headline money figure: total unrealized (floating) P&L, live.
     const floating = open.reduce((sum, t) => sum + t.pnl, 0);
@@ -92,9 +97,11 @@ function renderTradesTable(trades) {
             ? '<span class="ag-chip ag-chip-long">long</span>'
             : '<span class="ag-chip ag-chip-short">short</span>';
         const pnlClass = t.pnl >= 0 ? 'ag-pos' : 'ag-neg';
-        const statusCell = t.closedAt
-            ? '<span class="ag-chip ag-chip-flat">closed</span>'
-            : '<span class="ag-chip ag-chip-amber">open</span>';
+        const statusCell = t.isTest
+            ? '<span class="ag-chip ag-chip-flat" title="plumbing test — excluded from all statistics">test</span>'
+            : (t.closedAt
+                ? '<span class="ag-chip ag-chip-flat">closed</span>'
+                : '<span class="ag-chip ag-chip-amber">open</span>');
         const openedCell = t.openedAt
             ? `<span title="${esc(dataFunctions.formatTimeAgo(t.openedAt))}">${esc(dataFunctions.formatClock(t.openedAt))}</span>`
             : '—';
