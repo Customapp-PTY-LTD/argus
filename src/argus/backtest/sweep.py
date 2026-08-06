@@ -243,11 +243,14 @@ async def run() -> None:
     print("Part A: deep backfill...")
     await deep_backfill(supabase, account)
 
+    # Use everything the archive holds: the broker keeps years at coarse
+    # timeframes (1h reaches 2018). Caps bound worker memory, not ambition.
+    depth_days = {"5m": 120, "15m": 730, "1h": 3000}
     data = {}
     for symbol in SYMBOLS:
         for tf, mins in TIMEFRAMES.items():
-            days = 60 if tf != "5m" else 20
-            data[(symbol, tf)] = load_candles_tf(supabase, symbol, tf, days)
+            data[(symbol, tf)] = load_candles_tf(supabase, symbol, tf,
+                                                 depth_days[tf])
             print(f"  loaded {symbol} {tf}: {len(data[(symbol, tf)])} bars")
 
     jobs = [(tf, hz, w, th)
