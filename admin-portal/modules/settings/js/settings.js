@@ -42,6 +42,9 @@ function fillRiskForm(s) {
     set('agSentimentThreshold', s.sentimentThreshold);
     set('agDefaultSl', s.defaultSlPct);
     set('agDefaultTp', s.defaultTpPct);
+    set('agPilotMinScore', s.pilotMinScore);
+    const pilotEl = document.getElementById('agPilotEnabled');
+    if (pilotEl) pilotEl.checked = !!s.pilotEnabled;
     set('agWindowStart', s.tradingWindow.start);
     set('agWindowEnd', s.tradingWindow.end);
 
@@ -67,6 +70,8 @@ async function onRiskFormSubmit(e) {
         sentimentThreshold: num('agSentimentThreshold'),
         defaultSlPct: num('agDefaultSl'),
         defaultTpPct: num('agDefaultTp'),
+        pilotMinScore: num('agPilotMinScore'),
+        pilotEnabled: document.getElementById('agPilotEnabled').checked,
         instruments: AG_ALL_INSTRUMENTS.filter(inst => {
             const el = document.getElementById('agInst-' + inst);
             return el && el.checked;

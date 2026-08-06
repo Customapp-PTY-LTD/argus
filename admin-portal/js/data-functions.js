@@ -430,6 +430,8 @@ var _dataFunctions = function () {
                         sentiment_threshold: settings.sentimentThreshold,
                         default_sl_pct: settings.defaultSlPct,
                         default_tp_pct: settings.defaultTpPct,
+                        pilot_min_score: settings.pilotMinScore,
+                        pilot_enabled: settings.pilotEnabled,
                         instruments: settings.instruments,
                         trading_window_start: settings.tradingWindow.start,
                         trading_window_end: settings.tradingWindow.end,
