@@ -159,9 +159,12 @@ var _dataFunctions = function () {
                     const lastHeartbeat = data.last_heartbeat ? Date.parse(data.last_heartbeat) : null;
                     let state = data.state;
                     // A live state with a dead pulse means the process died
-                    // without standing down — report that honestly.
+                    // without standing down — report that honestly. Cycles
+                    // stretch past a minute under market load, and the
+                    // watchdog restarts anything quiet for 5 — so only a
+                    // pulse older than 4 minutes is a real corpse.
                     if ((state === 'running' || state === 'paused') &&
-                        (!lastHeartbeat || Date.now() - lastHeartbeat > 60000)) {
+                        (!lastHeartbeat || Date.now() - lastHeartbeat > 240000)) {
                         state = 'stale';
                     }
                     return {

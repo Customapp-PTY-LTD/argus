@@ -353,9 +353,16 @@ class Runner:
             print(f"  PLAYBOOK: '{book['description']}' now "
                   f"{wins}W/{trades - wins}L, pnl {total_pnl:+.2f}")
 
+    def _pulse(self) -> None:
+        """Touch just the heartbeat — cheap enough to call mid-cycle so a
+        long broker stretch never reads as a dead bot."""
+        self._supabase.update("bot_status", {"id": 1},
+                              {"last_heartbeat": _utc_now()})
+
     async def _broker_work(self, rules: dict, instruments: list) -> None:
         await self._sync_positions()
         await self._manage_pilot_trades(rules)
+        self._pulse()
         await self._process_commands(rules)
         await self._snapshot_if_moved()
         await self._collect_candles(instruments)
