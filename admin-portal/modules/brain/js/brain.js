@@ -117,6 +117,8 @@ async function hydrateBrainSettings() {
     set('agBrainWTrend', s.wTrend);
     set('agBrainWRsi', s.wRsi);
     set('agBrainWMomentum', s.wMomentum);
+    const selfTuneEl = document.getElementById('agBrainSelfTune');
+    if (selfTuneEl) selfTuneEl.checked = !!s.selfTune;
 }
 
 function wireBrainForm() {
@@ -132,7 +134,8 @@ function wireBrainForm() {
             cooldownMinutes: parseInt(document.getElementById('agBrainCooldown').value, 10),
             wTrend: num('agBrainWTrend'),
             wRsi: num('agBrainWRsi'),
-            wMomentum: num('agBrainWMomentum')
+            wMomentum: num('agBrainWMomentum'),
+            selfTune: document.getElementById('agBrainSelfTune').checked
         });
         const note = document.getElementById('agBrainSaveNote');
         if (note) {

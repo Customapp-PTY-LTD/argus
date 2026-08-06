@@ -49,7 +49,7 @@ class SupabaseClient:
             raise SupabaseError(f"{method} {table}: {e.reason}") from e
 
     _FILTER_OPS = ("eq.", "neq.", "gt.", "gte.", "lt.", "lte.",
-                   "like.", "ilike.", "is.", "in.", "cs.", "cd.")
+                   "like.", "ilike.", "is.", "in.", "cs.", "cd.", "not.")
 
     def select(self, table: str, filters: dict | None = None, columns: str = "*",
                order: str | None = None, limit: int | None = None):

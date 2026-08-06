@@ -47,6 +47,20 @@
                             <input type="number" class="form-control" id="agBrainWMomentum" min="0" max="1" step="0.05" required>
                             <div class="ag-field-help" hidden>How much raw <strong>momentum</strong> counts: simply how far price moved in the last 30 minutes. The fastest, twitchiest signal — weight it heavily and the bot reacts hard to sudden moves.</div>
                         </div>
+                        <div class="col-12 ag-field">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="agBrainSelfTune">
+                                <label class="form-check-label" for="agBrainSelfTune">
+                                    Argus calibrates its own confidence <i class="fas fa-circle-question ag-help" role="button" aria-label="What is this?"></i>
+                                </label>
+                            </div>
+                            <div class="ag-field-help" hidden>Every ~30 minutes argus reviews its last 20
+                            reality-graded opinions. Accuracy of 60%+ lowers its trade threshold one step
+                            (confidence earned — it trades more); 40% or worse raises it (trust must be
+                            re-earned — it trades less). Steps of 0.05, hard bounds 0.25–0.70, and every
+                            self-adjustment appears in the decisions feed. Your manual settings always
+                            apply immediately; argus only nudges from wherever you set it.</div>
+                        </div>
                         <div class="col-12 d-flex align-items-center gap-3">
                             <button type="submit" class="btn btn-primary btn-sm">Save corrections</button>
                             <span id="agBrainSaveNote" class="ag-brain-note"></span>

@@ -328,6 +328,9 @@ class Runner:
                                     print(f"  pilot error ({symbol}): {e}")
                     if self._cycle % 10 == 0:
                         self._analyzer.grade_due()
+                    # Self-calibration: ~every 30 minutes, if enabled
+                    if self._cycle % 90 == 0:
+                        self._analyzer.self_tune()
                     print(f"  {_utc_now()}  state={state}")
                 except (SupabaseError, BrokerError) as e:
                     print(f"  cycle error: {e}")

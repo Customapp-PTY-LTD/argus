@@ -193,6 +193,57 @@ class TrendAnalyzer:
         return {"id": signal_id, "symbol": symbol, "score": score,
                 "summary": result["summary"]}
 
+    # Self-calibration bounds: confidence is earned and lost in small steps.
+    SELF_TUNE_MIN_GRADED = 10
+    SELF_TUNE_STEP = 0.05
+    SELF_TUNE_FLOOR = 0.25
+    SELF_TUNE_CEIL = 0.70
+
+    def self_tune(self) -> None:
+        """Argus adjusts its own trade threshold from its graded record:
+        recent accuracy ≥60% lowers the bar one step (confidence earned),
+        ≤40% raises it (trust must be re-earned). Bounded, logged, and
+        toggleable from the Bot Brain page. Weight retraining stays offline
+        (Stage 6) — this is confidence calibration only."""
+        brain = self._supabase.select_one("brain_settings", {"id": 1}, "self_tune") or {}
+        if not brain.get("self_tune"):
+            return
+        rules = self._supabase.select_one(
+            "risk_settings", {"id": 1}, "pilot_min_score") or {}
+        current = float(rules.get("pilot_min_score") or 0.5)
+
+        graded = self._supabase.select(
+            "signals",
+            {"kind": "technical", "outcome_at": "not.is.null"},
+            "outcome_correct", order="outcome_at.desc",
+            limit=20) or []
+        if len(graded) < self.SELF_TUNE_MIN_GRADED:
+            return
+        accuracy = sum(1 for g in graded if g.get("outcome_correct")) / len(graded)
+
+        new = current
+        if accuracy >= 0.60:
+            new = max(round(current - self.SELF_TUNE_STEP, 2), self.SELF_TUNE_FLOOR)
+        elif accuracy <= 0.40:
+            new = min(round(current + self.SELF_TUNE_STEP, 2), self.SELF_TUNE_CEIL)
+        if abs(new - current) < 0.001:
+            return
+
+        self._supabase.update("risk_settings", {"id": 1}, {
+            "pilot_min_score": new,
+            "updated_at": _utc_now().isoformat(),
+        })
+        direction = "lowering" if new < current else "raising"
+        self._supabase.insert("decisions", {
+            "instrument": "ALL",
+            "action": "hold",
+            "detail": (f"SELF-TUNE: prediction accuracy {accuracy:.0%} over the "
+                       f"last {len(graded)} graded opinions — {direction} trade "
+                       f"threshold {current:.2f} → {new:.2f}"),
+        })
+        print(f"  SELF-TUNE: accuracy {accuracy:.0%}/{len(graded)} → "
+              f"threshold {current:.2f} → {new:.2f}")
+
     def grade_due(self, batch: int = 20) -> int:
         """Grade technical signals whose prediction horizon has passed:
         forward return over the horizon, correct = same sign as the score.

@@ -334,7 +334,8 @@ var _dataFunctions = function () {
                 cooldownMinutes: data.cooldown_minutes,
                 wTrend: Number(data.w_trend),
                 wRsi: Number(data.w_rsi),
-                wMomentum: Number(data.w_momentum)
+                wMomentum: Number(data.w_momentum),
+                selfTune: !!data.self_tune
             };
         },
 
@@ -349,6 +350,7 @@ var _dataFunctions = function () {
                     w_trend: s.wTrend,
                     w_rsi: s.wRsi,
                     w_momentum: s.wMomentum,
+                    self_tune: s.selfTune,
                     updated_at: new Date().toISOString()
                 })
                 .eq('id', 1);
