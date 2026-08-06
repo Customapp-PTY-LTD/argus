@@ -55,8 +55,12 @@ def main():
     bt_parser.add_argument("--days", type=int, default=5,
                            help="how many days of 1m candles to replay (default 5)")
 
-    sub.add_parser("sweep", help="overnight extreme sweep: config grid "
-                                 "(walk-forward) + news correlation study")
+    sweep_parser = sub.add_parser(
+        "sweep", help="overnight extreme sweep: config grid (walk-forward) "
+                      "+ news correlation study")
+    sweep_parser.add_argument("--refine", action="store_true",
+                              help="fine pass around the adopted winner, "
+                                   "incl. SL/TP exit tuning")
 
     args = parser.parse_args()
     settings = config.load()
@@ -68,7 +72,7 @@ def main():
 
     if args.command == "sweep":
         from .backtest import sweep
-        asyncio.run(sweep.run())
+        asyncio.run(sweep.run(refine=args.refine))
         return
 
     if args.command == "trade":

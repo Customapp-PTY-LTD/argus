@@ -36,6 +36,21 @@ HORIZONS = {"5m": [30, 60, 120], "15m": [60, 180, 360], "1h": [240, 720, 1440]}
 THRESHOLDS = [0.35, 0.50, 0.65]
 WEIGHT_LEVELS = [0.10, 0.25, 0.40, 0.55]
 MIN_OOS_TRADES = 30
+HORIZONS_REFINE = [240, 360, 480, 720]
+
+
+def refine_weight_grid():
+    """Neighborhood of the adopted winner (0.48, 0.09, 0.09, 0.35)."""
+    import itertools as it
+    seen, out = set(), []
+    for combo in it.product([0.40, 0.48, 0.55], [0.05, 0.09, 0.15],
+                            [0.05, 0.09, 0.15], [0.25, 0.35, 0.45]):
+        total = sum(combo)
+        norm = tuple(round(w / total, 2) for w in combo)
+        if norm not in seen:
+            seen.add(norm)
+            out.append(norm)
+    return out
 GDELT_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
 GDELT_QUERY = '("stock market" OR "Federal Reserve" OR "S&P 500" OR Nasdaq OR inflation) sourcelang:english'
 
@@ -114,7 +129,7 @@ async def deep_backfill(supabase, account, max_pages: int = 60) -> None:
 def run_config(job):
     """One configuration replayed over train and validation slices of every
     symbol. Executed in worker processes; candles come from _DATA."""
-    tf, horizon_min, weights, threshold = job
+    tf, horizon_min, weights, threshold, sl_pct, tp_pct = job
     bars_per = TIMEFRAMES[tf]
     cfg = {
         "min_opinion": 0.20,
@@ -122,7 +137,7 @@ def run_config(job):
         "cooldown_minutes": max(1, horizon_min // bars_per // 2),
         "w_trend": weights[0], "w_rsi": weights[1],
         "w_momentum": weights[2], "w_structure": weights[3],
-        "_threshold": threshold, "_sl_pct": 0.5, "_tp_pct": 0.75,
+        "_threshold": threshold, "_sl_pct": sl_pct, "_tp_pct": tp_pct,
     }
     slices = {"train": [], "oos": []}
     for symbol in SYMBOLS:
@@ -134,7 +149,7 @@ def run_config(job):
             r = replay_symbol(part, cfg)
             slices[name].append(r)
     out = {"tf": tf, "horizon_min": horizon_min, "weights": weights,
-           "threshold": threshold}
+           "threshold": threshold, "sl_pct": sl_pct, "tp_pct": tp_pct}
     for name, results in slices.items():
         ops = [o for r in results for o in r["opinions"]]
         trs = [t for r in results for t in r["trades"]]
@@ -230,7 +245,7 @@ def news_correlation(supabase, weeks: int = 5) -> dict | None:
     return report
 
 
-async def run() -> None:
+async def run(refine: bool = False) -> None:
     from .. import config
     settings = config.load()
     supabase = SupabaseClient(settings["supabase"]["url"],
@@ -253,11 +268,24 @@ async def run() -> None:
                                                  depth_days[tf])
             print(f"  loaded {symbol} {tf}: {len(data[(symbol, tf)])} bars")
 
-    jobs = [(tf, hz, w, th)
-            for tf in TIMEFRAMES for hz in HORIZONS[tf]
-            for w in weight_grid() for th in THRESHOLDS]
+    if refine:
+        # Fine-toothed pass around the current adopted winner: 15m bars,
+        # nearby horizons/thresholds/weights, crossed with the previously
+        # untuned dimension — the exits.
+        tfs = {"15m": HORIZONS_REFINE}
+        exit_pairs = [(0.3, 0.6), (0.5, 0.75), (0.5, 1.0),
+                      (0.75, 1.5), (1.0, 1.5)]
+        weights = refine_weight_grid()
+        thresholds = [0.30, 0.35, 0.40, 0.45, 0.50]
+        jobs = [("15m", hz, w, th, sl, tp)
+                for hz in HORIZONS_REFINE for w in weights
+                for th in thresholds for sl, tp in exit_pairs]
+    else:
+        jobs = [(tf, hz, w, th, 0.5, 0.75)
+                for tf in TIMEFRAMES for hz in HORIZONS[tf]
+                for w in weight_grid() for th in THRESHOLDS]
     print(f"Part B: sweeping {len(jobs)} configurations "
-          f"(walk-forward 70/30)...")
+          f"({'refine' if refine else 'wide'}, walk-forward 70/30)...")
     results, done = [], 0
     import os
     workers = max(2, (os.cpu_count() or 4) - 2)   # leave the live runner room
@@ -328,12 +356,17 @@ async def run() -> None:
             "w_trend": best["weights"][0], "w_rsi": best["weights"][1],
             "w_momentum": best["weights"][2], "w_structure": best["weights"][3],
             "updated_at": _utc_now().isoformat()})
-        supabase.update("risk_settings", {"id": 1}, {
-            "pilot_min_score": best["threshold"],
-            "updated_at": _utc_now().isoformat()})
-        detail = (f"OVERNIGHT SWEEP: {len(jobs)} configs walk-forward tested; "
-                  f"adopted the out-of-sample winner — {best['tf']} analysis, "
+        risk_update = {"pilot_min_score": best["threshold"],
+                       "updated_at": _utc_now().isoformat()}
+        if refine:   # exits were part of the search — adopt the winners
+            risk_update["default_sl_pct"] = best["sl_pct"]
+            risk_update["default_tp_pct"] = best["tp_pct"]
+        supabase.update("risk_settings", {"id": 1}, risk_update)
+        detail = (f"{'REFINE' if refine else 'OVERNIGHT'} SWEEP: {len(jobs)} "
+                  f"configs walk-forward tested; adopted the out-of-sample "
+                  f"winner — {best['tf']} analysis, "
                   f"{best['horizon_min']}m horizon, threshold {best['threshold']}, "
+                  f"SL/TP {best['sl_pct']}/{best['tp_pct']}%, "
                   f"weights {best['weights']} (OOS: {best['oos']['trades']} trades, "
                   f"win {best['oos']['win_rate']}, net {best['oos']['net_pct']}%)")
     else:
