@@ -4,6 +4,73 @@ Every meaningful decision, newest first. Format: date, decision, reasoning, alte
 
 ---
 
+## 2026-08-06 - Backtests page replaced by Bot Brain (human-correctable thinking)
+
+- **Decision:** the portal's Backtests page is retired (Stage 3 backtests will surface their results elsewhere when they exist) in favor of **Bot Brain**: the bot publishes its current reasoning per instrument (`brain_state`, every analysis pass, opinionated or not), and the human corrects the thinking two ways - (a) tuning `brain_settings` (opinion threshold, prediction horizon, cooldown, evidence weights), read by the bot on its next pass; (b) per-opinion agree/disagree verdicts on signals (`human_verdict`), which become labeled data for Stage 6 offline retraining.
+- **Why:** the user wants to see what the bot thinks and correct it - a live feedback loop beats a placeholder page. Trades page also now shows a **loss rate** when the closed record is under 50% wins - no hiding behind a sub-50 "win rate".
+
+## 2026-08-06 - Chart-trend analysis: the bot forms graded predictions (no trading)
+
+- **Decision:** ahead of Stage 2 news, the runner analyzes the candle knowledge base (~1/min per instrument): EMA20/50 cross, RSI(14), 30-minute momentum → a composite score in [-1, 1] with the evidence spelled out. Opinions (|score| ≥ 0.20) are recorded as `signals` rows (kind `technical`) with a **30-minute prediction horizon**; after the horizon the bot grades itself against the actual forward return and writes the outcome back. The portal's Signals page shows each prediction, its grade, and the running **prediction accuracy** - the learning scoreboard.
+- **What this is and is not:** rule-based analysis and honest self-grading - the substrate learning needs. It does NOT trade (Stage 3 gate stands: no automated trading until the graded record shows a defensible edge), and parameter tuning from this record is Stage 6's offline retraining, not live adjustment.
+- **First signal (same day):** `USTECm 1m trend bullish (+0.24): EMA20>EMA50 (+0.015%), RSI 51, 30m +0.05%` - graded 30 minutes later by reality.
+
+## 2026-08-06 - Exness demo is the trading account; first index trade executed
+
+- **Decision:** The demo account is now **Exness `414117435 @ Exness-MT5Trial6`** (USD 10,000, 1:200), replacing the MetaQuotes instant demo (undeployed from MetaApi to stop credit burn). Exness Standard suffixes symbols with `m`: the test instruments are **`US500m`, `USTECm`, `US30m`** - all verified TRADE_MODE_FULL programmatically. Exness is also the leading go-live candidate (FSCA, SA-accepting, ZAR accounts), so demo→live stays on one broker.
+- **Proven same day:** first index trade through the full stack - long 0.05 `US30m` @ 54530.6, closed @ 54527.5, realized -$0.16 (spread cost). The record stands next to the EURUSD +$0.02 - both logged with reasons in `trades`/`decisions`.
+- **Lesson recorded:** MT5 symbol names are case-sensitive and broker-specific - discover them programmatically per account, never assume.
+
+## 2026-08-06 - Test instruments: US indices (US500, USTEC, US30)
+
+- **Decision:** argus tests on the S&P 500 (`US500`), Nasdaq 100 (`USTEC`) and Dow (`US30`). Set in `risk_settings.instruments`; shapes Stage 2 news sourcing toward US markets/macro coverage.
+- **Found in practice:** the MetaQuotes instant demo QUOTES all three but has them **trade-disabled** (`SYMBOL_TRADE_MODE_DISABLED` - verified programmatically). Only forex trades on it. A broker MT5 demo (HFM/Exness - both enable index CFDs) replaces the instant demo next; MetaApi makes that a credential swap.
+- **Pipeline proven anyway (same day):** manual trade CLI (`python -m argus trade buy|sell|close|positions`) executed a full lifecycle on EURUSD - opened 0.01 @ 1.15488, closed @ 1.1549, realized +$0.02, all logged to decisions/trades/snapshots with reasons. argus's first trade was profitable by two cents.
+
+## 2026-08-06 - Demo-phase broker: MT5 via MetaApi, with paid top-up (OANDA tried and dropped)
+
+- **Decision (final for the demo phase, after two reversals the same day):** argus connects to the MT5 demo account **5054026237 @ MetaQuotes-Demo** through **MetaApi**, accepting a small billing top-up (~$10-15/month per deployed account) since their free tier does not cover deployment. `scripts/stage1_metaapi_probe.py` is the Stage 1 gate.
+- **The OANDA detour, honestly:** OANDA v20 was adopted earlier today (free, good API), and a full client was built (`src/argus/broker/oanda_client.py`, kept in the repo). Dropped because (a) OANDA's demo signup routed to their MT5 product, which the v20 API cannot see - getting to an fxTrade practice account + API token was a maze - and (b) OANDA does not onboard South African residents for live accounts, so it could never be the go-live broker anyway.
+- **Still true regardless of broker:** the broker layer (`src/argus/broker/`) is the swap seam - the engine codes against the client interface, so the mandatory go-live broker change (SA-accepting, FSCA-regulated, ZAR) is one new client module, not a rewrite.
+- **Why MetaApi survives go-live (unlike OANDA):** every SA go-live candidate (HFM, Exness, Khwezi, IG) is an MT5 broker, and MetaApi bridges any MT5 broker. So the Stage 7 broker change becomes a credential swap on the same integration - not new code. Caveat that stands: MetaApi holding *live* account credentials is a real custody risk, so the Stage 7 security review still decides whether the bridge or self-hosted MT5 carries real money.
+- **Schema impact (kept):** `bot_status.mt5_connected` renamed to `broker_connected` (migration `20260806130000_broker_agnostic.sql`) - broker-agnostic either way.
+
+## 2026-08-06 - API-first connectivity: no self-hosted trading terminal, MT5 not required
+
+- **Decision:** argus talks to its broker through a cloud API only - nobody runs a MetaTrader terminal, Windows box, VM or VPS on our side, ever. The platform can be (a) a broker with a native trading API (OANDA, IG, Capital.com, cTrader Open API), or (b) an MT5 broker bridged through MetaApi's cloud. **Platform choice is the open Stage 1 question** - MT5 itself is no longer a requirement, just one option. The bot stays in Python and runs anywhere (Mac during development; a managed worker at Stage 4/5).
+- **Why:** The official `MetaTrader5` package is Windows-only and needs a terminal running 24/7 - unacceptable operational burden. A native broker API is the simplest possible pipe (bot → HTTPS → broker); MetaApi is the fallback if the chosen broker is MT5-only.
+- **Superseded within docs/plan.md:** the plan's "MT5 integration: MetaTrader5 pip package" line. The staged build order and ground rules stand unchanged.
+- **Alternatives considered:** Windows VPS (machine to babysit); Parallels VM (Mac must stay awake - not viable); MQL5 bridge EA in the Mac MT5 app (kept at `mt5/ArgusStage1Probe.mq5` for manual verification if an MT5 account materialises).
+
+## 2026-08-06 - Supabase adopted as the shared database (supersedes SQLite)
+
+- **Decision:** The trade/decision log lives in the Supabase project **Argus** (`wyiapfxzzyzzacbqxiwq`, West EU Ireland), not local SQLite. Schema v1 (`supabase/migrations/`): `bot_status`, `risk_settings`, `signals`, `decisions`, `trades`, `backtests`, `account_snapshots`, with RLS. The bot writes via the service role key (stdlib PostgREST client, `src/argus/storage/`); the portal reads with the anon key. Risk settings are DB rows edited from the portal; the bot polls `kill_switch` every heartbeat. **Settles the bot ↔ portal contract question** (shared hosted DB, not a bot-served HTTP API).
+- **Why:** The portal is a browser SPA and cannot read a local SQLite file. A hosted Postgres gives bot and portal one source of truth, and the company already runs on Supabase (FruitLive), so conventions and tooling carry over.
+- **Dev-only posture, to revisit when auth lands:** anon may `UPDATE risk_settings` (the portal has no sign-in yet). Lock this down with the auth stage.
+- **Alternatives considered:** bot-served HTTP API (more moving parts, needs hosting before Stage 1 even starts); SQLite plus a sync job (two sources of truth).
+
+## 2026-08-06 - Bot heartbeat service is the first running code
+
+- **Decision:** `python -m argus` runs a heartbeat loop: writes `bot_status` (state + `last_heartbeat`) every 15s, honors the portal's kill switch within one beat, stands down to `standby` on SIGINT/SIGTERM. A crashed bot leaves a stale heartbeat, which the portal reports as `stale — no heartbeat` rather than trusting the last written state.
+- **Why:** Proves the bot ↔ DB ↔ portal chain end to end before any trading stage opens, and gives every later stage (MT5 poller, news poller, engine) a running process to bolt onto. No trading logic — Stage 1 remains gated on the broker decision.
+
+## 2026-08-06 - ZAR is the system currency
+
+- **Decision:** Accounts are ZAR-denominated. Instruments stay quoted in their own terms (EURUSD, XAUUSD, ...); P&L, equity, balance and risk limits are expressed in rand. The portal formats money per the company convention (`R` + `en-ZA` locale, as in FruitLive). USD-denominated accounts may come later - the `currency` field is threaded through the data layer so supporting them is a data change, not a UI change.
+- **Why:** We are a South African operation; the MT5 demo account will be opened with a ZAR broker. No multi-currency complexity before there is a real second currency.
+
+## 2026-08-06 - Two-surface architecture: bot (API side) + admin portal
+
+- **Decision:** The project has two surfaces. The **bot side** (`src/argus/`, Python) is the API side - it makes and executes decisions and logs every trade, decision, and signal. The **admin portal** (`admin-portal/`) is the watch/tuning side - it reads that log so users can judge how strong a trader the bot is (trades, win rate, backtests) and tweak it where necessary (risk parameters, thresholds, instruments, kill switch).
+- **Why:** Clean separation: the bot never renders UI, the portal never trades. The portal's `data-functions.js` is already the single seam - it swaps from mock data to the bot's real data without touching modules. The portal's Trades/Backtests views are the "how strong is it" evaluation surface; Risk & Settings is the "tweak it" surface.
+- **Alternatives considered:** Bot-embedded dashboard (couples trading uptime to UI changes); WhatsApp-only monitoring (fine for alerts, too thin for evaluation and tuning).
+
+## 2026-08-05 - Admin portal scaffolded on the company SPA standard
+
+- **Decision:** Build the monitoring UI as `admin-portal/` using the company pattern from FruitLive: `appRouter-core.js` + `appRouter.js` + `appRouteConfig.json` for routing, `data-functions.js` as the only data access layer, `modules/<name>/{html,css,js}` folders, and the Phoenix theme convention (`--phoenix-*` variables, local vendor placeholders). Aesthetic is argus's own: dark watch-desk terminal, amber eye accent, mono numerals.
+- **Why:** Team familiarity - anyone who has worked on FruitLive can work on this portal. No DB exists yet, so every `dataFunctions` getter serves clearly-flagged mock data behind the same async API the real backend will use; wiring the backend later means editing one file, not five modules.
+- **Alternatives considered:** Next.js/React app (heavier than needed, off-standard); waiting for the DB before building any UI (loses the demo/dev value of having the watch desk shaped now).
+
 ## 2026-08-05 - Project named "argus", private repo
 
 - **Decision:** Codename `argus`; private GitHub repo under `aidankeown`.

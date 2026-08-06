@@ -1,0 +1,77 @@
+<!-- Risk & Settings — the control panel (Stage 4/5 risk parameters) -->
+<section class="ag-settings">
+    <header class="ag-page-header">
+        <div class="ag-page-eyebrow">control · ΗΝΙΑ</div>
+        <h1 class="ag-page-title">Risk &amp; settings.</h1>
+        <p class="ag-page-sub">The parameters the decision engine must respect. Saved to the shared database — the bot reads them on every cycle.</p>
+    </header>
+
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <div class="ag-panel">
+                <div class="ag-panel-title"><i class="fas fa-shield-halved"></i> Risk parameters</div>
+                <form id="agRiskForm">
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <label class="form-label" for="agRiskPerTrade">Risk per trade (%)</label>
+                            <input type="number" class="form-control" id="agRiskPerTrade" min="0.1" max="5" step="0.1" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label" for="agMaxDailyLoss">Max daily loss (%)</label>
+                            <input type="number" class="form-control" id="agMaxDailyLoss" min="0.5" max="10" step="0.5" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label" for="agMaxPositions">Max open positions</label>
+                            <input type="number" class="form-control" id="agMaxPositions" min="1" max="10" step="1" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label" for="agSentimentThreshold">Sentiment action threshold</label>
+                            <input type="number" class="form-control" id="agSentimentThreshold" min="0.1" max="0.9" step="0.05" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label" for="agDefaultSl">Auto stop-loss (% loss)</label>
+                            <input type="number" class="form-control" id="agDefaultSl" min="0.1" max="5" step="0.05" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label" for="agDefaultTp">Auto take-profit (% gain)</label>
+                            <input type="number" class="form-control" id="agDefaultTp" min="0.1" max="10" step="0.05" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label" for="agWindowStart">Trading window start (UTC)</label>
+                            <input type="time" class="form-control" id="agWindowStart" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label" for="agWindowEnd">Trading window end (UTC)</label>
+                            <input type="time" class="form-control" id="agWindowEnd" required>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Watched instruments</label>
+                            <div id="agInstrumentChecks" class="ag-settings-instruments"></div>
+                        </div>
+                        <div class="col-12 d-flex align-items-center gap-3">
+                            <button type="submit" class="btn btn-primary btn-sm">Save settings</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="agRiskReset">Reset to defaults</button>
+                            <span id="agRiskSaveNote" class="ag-settings-note"></span>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="ag-panel mb-3">
+                <div class="ag-panel-title"><i class="fas fa-plug"></i> Environment</div>
+                <dl class="ag-settings-env mb-0" id="agEnvInfo"></dl>
+            </div>
+            <div class="ag-panel">
+                <div class="ag-panel-title"><i class="fas fa-book"></i> Ground rules · ΟΡΚΟΣ</div>
+                <ul class="ag-settings-rules mb-0">
+                    <li>No real money. Demo account only.</li>
+                    <li>Every trade decision is logged with its reasoning.</li>
+                    <li>Learning is offline batch retraining — never live RL.</li>
+                    <li>Each stage is proven before the next one starts.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</section>

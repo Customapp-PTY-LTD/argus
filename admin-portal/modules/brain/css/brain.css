@@ -1,0 +1,110 @@
+/* Bot Brain module */
+
+.ag-brain-card {
+    background: var(--ag-panel);
+    border: 1px solid var(--ag-border);
+    border-radius: 10px;
+    padding: 1.1rem 1.25rem;
+    height: 100%;
+}
+.ag-brain-card-head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    margin-bottom: 0.5rem;
+}
+.ag-brain-symbol {
+    font-family: var(--ag-font-mono);
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--ag-text);
+}
+.ag-brain-score {
+    font-family: var(--ag-font-mono);
+    font-size: 1.3rem;
+    font-weight: 600;
+    margin-left: auto;
+}
+.ag-brain-at {
+    font-family: var(--ag-font-mono);
+    font-size: 0.68rem;
+    color: var(--ag-text-faint);
+}
+
+.ag-brain-track {
+    position: relative;
+    height: 7px;
+    background: var(--ag-border-soft);
+    border-radius: 4px;
+    margin: 0.35rem 0 0.75rem;
+}
+.ag-brain-track::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: -3px;
+    width: 1px;
+    height: 13px;
+    background: var(--ag-text-faint);
+}
+.ag-brain-fill {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    border-radius: 4px;
+}
+.ag-brain-fill.pos { left: 50%; background: var(--ag-mark-green); }
+.ag-brain-fill.neg { right: 50%; background: var(--ag-mark-red); }
+
+.ag-brain-summary { font-size: 0.86rem; color: var(--ag-text); margin-bottom: 0.7rem; }
+
+.ag-brain-indicators {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.3rem 1rem;
+    font-family: var(--ag-font-mono);
+    font-size: 0.74rem;
+}
+.ag-brain-indicators .k { color: var(--ag-text-faint); }
+.ag-brain-indicators .v { color: var(--ag-text); text-align: right; }
+
+.ag-brain-note { font-family: var(--ag-font-mono); font-size: 0.72rem; color: var(--ag-long); }
+.ag-brain-hint { font-size: 0.78rem; color: var(--ag-text-faint); margin: 0; }
+.ag-brain-accuracy {
+    margin-left: auto;
+    font-family: var(--ag-font-mono);
+    font-size: 0.68rem;
+    color: var(--ag-text-muted);
+    text-transform: none;
+    letter-spacing: 0.04em;
+}
+
+/* Opinion rows with verdict buttons */
+.ag-opinion-row {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.55rem 0.2rem;
+    border-bottom: 1px solid var(--ag-border-soft);
+}
+.ag-opinion-row:last-child { border-bottom: 0; }
+.ag-opinion-time {
+    font-family: var(--ag-font-mono);
+    font-size: 0.7rem;
+    color: var(--ag-text-faint);
+    flex: none;
+}
+.ag-opinion-text { font-size: 0.8rem; color: var(--ag-text); flex: 1; min-width: 0; }
+.ag-opinion-verdict { display: flex; gap: 0.25rem; flex: none; }
+.ag-verdict-btn {
+    border: 1px solid var(--ag-border);
+    background: none;
+    border-radius: 5px;
+    color: var(--ag-text-faint);
+    font-size: 0.72rem;
+    padding: 0.18rem 0.45rem;
+    cursor: pointer;
+}
+.ag-verdict-btn:hover { color: var(--ag-text); border-color: var(--ag-text-faint); }
+.ag-verdict-btn.active-agree { color: var(--ag-long); border-color: var(--ag-long); background: var(--ag-long-dim); }
+.ag-verdict-btn.active-disagree { color: var(--ag-short); border-color: var(--ag-short); background: var(--ag-short-dim); }

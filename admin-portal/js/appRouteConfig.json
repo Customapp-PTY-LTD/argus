@@ -1,0 +1,65 @@
+{
+    "basePath": "modules",
+    "defaultRoute": "dashboard",
+    "contentContainer": "#content-area",
+    "appRoutes": {
+        "dashboard": {
+            "description": "Overwatch",
+            "path": "dashboard",
+            "html": "html/dashboard.html",
+            "js": [
+                "js/dashboard.js"
+            ],
+            "css": [
+                "css/dashboard.css"
+            ]
+        },
+        "signals": {
+            "description": "Signals",
+            "path": "signals",
+            "html": "html/signals.html",
+            "js": [
+                "js/signals.js"
+            ],
+            "css": [
+                "css/signals.css"
+            ]
+        },
+        "trades": {
+            "description": "Trades",
+            "path": "trades",
+            "html": "html/trades.html",
+            "js": [
+                "js/trades.js"
+            ],
+            "css": [
+                "css/trades.css"
+            ]
+        },
+        "brain": {
+            "description": "Bot Brain",
+            "path": "brain",
+            "html": "html/brain.html",
+            "js": [
+                "js/brain.js"
+            ],
+            "css": [
+                "css/brain.css"
+            ]
+        },
+        "settings": {
+            "description": "Risk & Settings",
+            "path": "settings",
+            "html": "html/settings.html",
+            "js": [
+                "js/settings.js"
+            ],
+            "css": [
+                "css/settings.css"
+            ]
+        }
+    },
+    "environmentSettings": {
+        "default": {}
+    }
+}

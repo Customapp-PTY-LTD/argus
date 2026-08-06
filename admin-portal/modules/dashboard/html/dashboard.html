@@ -1,0 +1,99 @@
+<!-- Overwatch — the landing view: what is the bot doing right now? -->
+<section class="ag-dash">
+    <header class="ag-page-header">
+        <div class="ag-page-eyebrow" id="agDashEyebrow">overwatch</div>
+        <h1 class="ag-page-title">All eyes open.</h1>
+        <p class="ag-page-sub">Bot state, account health and the latest decisions — at a glance.</p>
+    </header>
+
+    <!-- Connection / stage strip -->
+    <div class="ag-dash-strip ag-panel" id="agDashStrip">
+        <div class="ag-dash-strip-item">
+            <span class="ag-dash-strip-label">Bot</span>
+            <span class="ag-chip ag-chip-flat" id="agDashBotState">—</span>
+        </div>
+        <div class="ag-dash-strip-item">
+            <span class="ag-dash-strip-label">Broker</span>
+            <span class="ag-chip ag-chip-flat" id="agDashBroker">—</span>
+        </div>
+        <div class="ag-dash-strip-item">
+            <span class="ag-dash-strip-label">News feed</span>
+            <span class="ag-chip ag-chip-flat" id="agDashNews">—</span>
+        </div>
+        <div class="ag-dash-strip-item">
+            <span class="ag-dash-strip-label">Stage</span>
+            <span class="ag-chip ag-chip-amber" id="agDashStage">—</span>
+        </div>
+        <div class="ag-dash-strip-item ms-auto">
+            <span class="ag-dash-strip-label">Mode</span>
+            <span class="ag-chip ag-chip-amber">paper · demo</span>
+        </div>
+    </div>
+
+    <!-- Stat tiles -->
+    <div class="row g-3 mt-1">
+        <div class="col-6 col-xl-3">
+            <div class="ag-stat">
+                <div class="ag-stat-label">Equity</div>
+                <div class="ag-stat-value" id="agStatEquity">—</div>
+                <div class="ag-stat-meta" id="agStatBalance">balance —</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="ag-stat">
+                <div class="ag-stat-label">Open P&amp;L</div>
+                <div class="ag-stat-value" id="agStatOpenPnl">—</div>
+                <div class="ag-stat-meta" id="agStatMargin">margin used —</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="ag-stat">
+                <div class="ag-stat-label">Today's P&amp;L</div>
+                <div class="ag-stat-value" id="agStatTodayPnl">—</div>
+                <div class="ag-stat-meta">closed + floating</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="ag-stat">
+                <div class="ag-stat-label">Open positions</div>
+                <div class="ag-stat-value" id="agStatPositions">—</div>
+                <div class="ag-stat-meta" id="agStatPositionsMeta">—</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Equity curve + open positions -->
+    <div class="row g-3 mt-1">
+        <div class="col-lg-7">
+            <div class="ag-panel h-100">
+                <div class="ag-panel-title ag-equity-head">
+                    <span><i class="fas fa-chart-line"></i> Equity</span>
+                    <div class="ag-range-row" id="agEquityRanges" role="group" aria-label="Chart time range"></div>
+                </div>
+                <div class="ag-equity-wrap" id="agEquityWrap">
+                    <svg id="agEquityChart" width="100%" height="220" role="img"
+                         aria-label="Equity over the last 30 days"></svg>
+                    <div class="ag-chart-tip" id="agEquityTip"></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="ag-panel h-100">
+                <div class="ag-panel-title"><i class="fas fa-crosshairs"></i> Open positions</div>
+                <div id="agPositionsList"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Decision feed -->
+    <div class="row g-3 mt-1">
+        <div class="col-12">
+            <div class="ag-panel">
+                <div class="ag-panel-title"><i class="fas fa-scroll"></i> Recent decisions
+                    <a href="#" class="ag-dash-more" data-route="trades">full trade log →</a>
+                </div>
+                <div id="agDecisionsFeed"></div>
+            </div>
+        </div>
+    </div>
+</section>

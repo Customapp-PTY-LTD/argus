@@ -1,0 +1,236 @@
+"""Chart-trend analysis: the bot's first opinions, graded by reality.
+
+Every few runner cycles the analyzer reads the candle knowledge base,
+computes trend evidence (EMA cross, RSI, momentum), and — when the picture
+changes — records a technical signal with its reasoning and a 30-minute
+prediction horizon. Later cycles grade each prediction against what the
+market actually did (forward return), writing the outcome back onto the
+signal row.
+
+Analysis and record-keeping only, no trading: the Stage 3 gate stands — no
+automated trades until this graded record shows a defensible edge. The
+history accumulating here is exactly what Stage 3 will measure and what
+Stage 6's offline retraining will tune.
+"""
+
+import datetime
+import json
+
+from .storage.supabase_client import SupabaseClient, SupabaseError
+
+# Fallbacks — the live values come from the brain_settings row, which the
+# portal's Bot Brain page edits (human correction of the thinking).
+DEFAULTS = {
+    "min_opinion": 0.20,      # below this the bot has no opinion worth logging
+    "horizon_minutes": 30,    # how far ahead each opinion predicts
+    "cooldown_minutes": 15,   # one signal per instrument per window...
+    "w_trend": 0.50,          # evidence weights
+    "w_rsi": 0.25,
+    "w_momentum": 0.25,
+}
+FLIP_DELTA = 0.30             # ...unless the score moves this much or flips sign
+MIN_BARS = 60
+
+
+def _utc_now() -> datetime.datetime:
+    return datetime.datetime.now(datetime.timezone.utc)
+
+
+def _parse_ts(value: str) -> datetime.datetime:
+    return datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def _clamp(v: float, lo: float = -1.0, hi: float = 1.0) -> float:
+    return max(lo, min(hi, v))
+
+
+def ema(values: list, period: int) -> float:
+    k = 2 / (period + 1)
+    acc = sum(values[:period]) / period
+    for v in values[period:]:
+        acc = v * k + acc * (1 - k)
+    return acc
+
+
+def rsi(values: list, period: int = 14) -> float:
+    gains, losses = 0.0, 0.0
+    for prev, cur in zip(values[-period - 1:-1], values[-period:]):
+        delta = cur - prev
+        if delta >= 0:
+            gains += delta
+        else:
+            losses -= delta
+    if losses == 0:
+        return 100.0
+    rs = (gains / period) / (losses / period)
+    return 100 - 100 / (1 + rs)
+
+
+def analyze_closes(closes: list, weights: dict | None = None) -> dict:
+    """Trend evidence from 1m closes → composite score in [-1, 1] with the
+    reasoning spelled out. Thresholds are index-scaled (percent moves).
+    Evidence weights come from brain_settings (normalized here)."""
+    weights = weights or DEFAULTS
+    w_trend = float(weights.get("w_trend", 0.5))
+    w_rsi = float(weights.get("w_rsi", 0.25))
+    w_mom = float(weights.get("w_momentum", 0.25))
+    total = (w_trend + w_rsi + w_mom) or 1.0
+
+    price = closes[-1]
+    ema20 = ema(closes, 20)
+    ema50 = ema(closes, 50)
+    spread_pct = (ema20 - ema50) / price * 100
+    ema_sig = _clamp(spread_pct / 0.05)
+
+    rsi14 = rsi(closes, 14)
+    rsi_sig = _clamp((rsi14 - 50) / 25)
+
+    roc_pct = (price - closes[-30]) / closes[-30] * 100
+    roc_sig = _clamp(roc_pct / 0.15)
+
+    score = round(_clamp(
+        (w_trend * ema_sig + w_rsi * rsi_sig + w_mom * roc_sig) / total), 2)
+
+    direction = "bullish" if score > 0 else "bearish"
+    strength = "strongly " if abs(score) >= 0.6 else ""
+    summary = (f"{strength}{direction}: EMA20{'>' if spread_pct >= 0 else '<'}EMA50 "
+               f"({spread_pct:+.3f}%), RSI {rsi14:.0f}, 30m {roc_pct:+.2f}%")
+
+    return {
+        "score": score,
+        "summary": summary,
+        "indicators": {
+            "price": price,
+            "ema20": round(ema20, 2), "ema50": round(ema50, 2),
+            "ema_spread_pct": round(spread_pct, 4),
+            "rsi14": round(rsi14, 1),
+            "roc30_pct": round(roc_pct, 4),
+        },
+    }
+
+
+class TrendAnalyzer:
+    def __init__(self, supabase: SupabaseClient):
+        self._supabase = supabase
+
+    def _settings(self) -> dict:
+        """Live tunables — the human's corrections from the Bot Brain page."""
+        try:
+            row = self._supabase.select_one("brain_settings", {"id": 1}) or {}
+        except SupabaseError:
+            row = {}
+        merged = dict(DEFAULTS)
+        for key in DEFAULTS:
+            if row.get(key) is not None:
+                merged[key] = float(row[key])
+        return merged
+
+    def _closes(self, symbol: str, limit: int = 120) -> list:
+        rows = self._supabase.select(
+            "market_candles",
+            {"symbol": symbol, "timeframe": "1m"},
+            "time,close", order="time.desc", limit=limit) or []
+        return [float(r["close"]) for r in reversed(rows)]
+
+    def _close_at(self, symbol: str, at: datetime.datetime):
+        rows = self._supabase.select(
+            "market_candles",
+            {"symbol": symbol, "timeframe": "1m", "time": f"lte.{at.isoformat()}"},
+            "time,close", order="time.desc", limit=1) or []
+        return rows[0] if rows else None
+
+    def maybe_emit(self, symbol: str, settings: dict | None = None) -> bool:
+        """Analyze one instrument; publish the current thinking to
+        brain_state on every pass, and record a signal when the bot has an
+        opinion and the picture changed since the last one."""
+        cfg = settings or self._settings()
+        closes = self._closes(symbol)
+        if len(closes) < MIN_BARS:
+            return False
+
+        result = analyze_closes(closes, cfg)
+        score = result["score"]
+
+        # The brain is always visible, opinionated or not.
+        self._supabase.insert("brain_state", {
+            "symbol": symbol,
+            "at": _utc_now().isoformat(),
+            "score": score,
+            "summary": result["summary"],
+            "indicators": result["indicators"],
+        }, on_conflict="symbol", merge=True)
+
+        if abs(score) < cfg["min_opinion"]:
+            return False
+
+        cooldown_start = _utc_now() - datetime.timedelta(minutes=cfg["cooldown_minutes"])
+        recent = self._supabase.select(
+            "signals",
+            {"kind": "technical",
+             "instruments": "cs.{%s}" % symbol,
+             "at": f"gte.{cooldown_start.isoformat()}"},
+            "score", order="at.desc", limit=1) or []
+        if recent:
+            prev = float(recent[0]["score"])
+            flipped = (prev > 0) != (score > 0)
+            if not flipped and abs(score - prev) < FLIP_DELTA:
+                return False
+
+        self._supabase.insert("signals", {
+            "source": "technical",
+            "kind": "technical",
+            "headline": f"{symbol} 1m trend {result['summary']}",
+            "instruments": [symbol],
+            "score": score,
+            "horizon_minutes": int(cfg["horizon_minutes"]),
+            "raw": result["indicators"],
+        })
+        print(f"  signal: {symbol} {result['summary']}")
+        return True
+
+    def grade_due(self, batch: int = 20) -> int:
+        """Grade technical signals whose prediction horizon has passed:
+        forward return over the horizon, correct = same sign as the score.
+        Each signal is graded against its own recorded horizon."""
+        max_horizon = int(self._settings()["horizon_minutes"])
+        deadline = _utc_now() - datetime.timedelta(minutes=1)
+        due = self._supabase.select(
+            "signals",
+            {"kind": "technical", "outcome_at": None,
+             "at": f"lte.{deadline.isoformat()}"},
+            "id,at,score,instruments,horizon_minutes", order="at.asc", limit=batch) or []
+
+        graded = 0
+        for row in due:
+            instruments = row.get("instruments") or []
+            if not instruments:
+                continue
+            horizon = int(row.get("horizon_minutes") or max_horizon)
+            symbol = instruments[0]
+            at = _parse_ts(row["at"])
+            if _utc_now() < at + datetime.timedelta(minutes=horizon):
+                continue  # this signal's horizon hasn't passed yet
+            entry = self._close_at(symbol, at)
+            horizon_end = at + datetime.timedelta(minutes=horizon)
+            exit_candle = self._close_at(symbol, horizon_end)
+            if not entry or not exit_candle:
+                continue
+            # Don't grade against a stale candle from before the horizon end
+            if _parse_ts(exit_candle["time"]) < horizon_end - datetime.timedelta(minutes=3):
+                continue
+
+            entry_close = float(entry["close"])
+            exit_close = float(exit_candle["close"])
+            fwd_return = (exit_close - entry_close) / entry_close * 100
+            score = float(row["score"])
+            correct = (score > 0 and fwd_return > 0) or (score < 0 and fwd_return < 0)
+
+            self._supabase.update("signals", {"id": row["id"]}, {
+                "outcome_return": round(fwd_return, 4),
+                "outcome_correct": correct,
+                "outcome_at": _utc_now().isoformat(),
+            })
+            graded += 1
+            print(f"  graded: {symbol} predicted {score:+.2f}, "
+                  f"market did {fwd_return:+.3f}% → {'✓' if correct else '✗'}")
+        return graded

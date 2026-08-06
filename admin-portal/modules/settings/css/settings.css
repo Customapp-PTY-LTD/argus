@@ -1,0 +1,51 @@
+/* Risk & Settings module */
+
+.ag-settings-instruments {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    padding: 0.35rem 0;
+}
+.ag-settings-instruments .form-check { margin: 0; }
+.ag-settings-instruments .form-check-label {
+    font-family: var(--ag-font-mono);
+    font-size: 0.82rem;
+    color: var(--ag-text);
+}
+
+.ag-settings-kill { color: var(--ag-short); font-weight: 600; }
+
+.ag-settings-note {
+    font-family: var(--ag-font-mono);
+    font-size: 0.72rem;
+    color: var(--ag-long);
+}
+
+.ag-settings-env {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.4rem 1.2rem;
+}
+.ag-settings-env dt {
+    font-family: var(--ag-font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ag-text-faint);
+    font-weight: 400;
+    align-self: baseline;
+}
+.ag-settings-env dd {
+    font-family: var(--ag-font-mono);
+    font-size: 0.8rem;
+    color: var(--ag-text);
+    margin: 0;
+}
+
+.ag-settings-rules {
+    padding-left: 1.1rem;
+    color: var(--ag-text-muted);
+    font-size: 0.86rem;
+}
+.ag-settings-rules li { margin-bottom: 0.45rem; }
+.ag-settings-rules li::marker { color: var(--ag-accent); }

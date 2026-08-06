@@ -1,0 +1,203 @@
+"""The argus runner: heartbeat + trade lifecycle sync.
+
+Each cycle:
+  1. read risk_settings.kill_switch → state (paused blocks new trades too,
+     enforced in trading.py)
+  2. write bot_status heartbeat
+  3. if the broker is reachable:
+       - refresh open trades' floating P&L (portal shows it live)
+       - detect positions that closed broker-side (SL/TP hit, or closed in
+         a terminal) and finalize their trades rows with realized P&L
+       - record an account snapshot when equity moved (the real equity curve)
+
+On graceful shutdown the state returns to 'standby'. A crashed runner leaves
+a stale heartbeat, which the portal reports honestly.
+
+Works without broker credentials too — degrades to a plain status heartbeat.
+"""
+
+import asyncio
+import datetime
+import signal
+
+from .analysis import TrendAnalyzer
+from .broker.metaapi_client import BrokerError, MetaApiBroker
+from .storage.supabase_client import SupabaseClient, SupabaseError
+
+
+def _utc_now() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+
+class Runner:
+    def __init__(self, supabase: SupabaseClient, settings: dict, interval_seconds: int = 15):
+        self._supabase = supabase
+        self._settings = settings
+        self._interval = max(5, int(interval_seconds))
+        self._stopping = False
+        self._broker = None
+        self._last_equity = None
+        self._analyzer = TrendAnalyzer(supabase)
+        self._cycle = 0
+
+    def _handle_stop(self, _signum, _frame):
+        self._stopping = True
+
+    async def _connect_broker(self):
+        metaapi_cfg = self._settings.get("metaapi", {})
+        if not metaapi_cfg.get("token") or not metaapi_cfg.get("account_id"):
+            print("no broker credentials — running as status heartbeat only")
+            return
+        try:
+            self._broker = MetaApiBroker(metaapi_cfg["token"], metaapi_cfg["account_id"])
+            info = await self._broker.connect()
+            print(f"broker connected: {info.get('login')}@{info.get('server')} "
+                  f"{info.get('currency')} equity={info.get('equity'):,.2f}")
+        except BrokerError as e:
+            print(f"broker unavailable ({e}) — running as status heartbeat only")
+            self._broker = None
+
+    def _beat_status(self) -> tuple[str, list]:
+        rules = self._supabase.select_one(
+            "risk_settings", {"id": 1}, "kill_switch,instruments") or {}
+        state = "paused" if rules.get("kill_switch") else "running"
+        now = _utc_now()
+        self._supabase.update("bot_status", {"id": 1}, {
+            "state": state,
+            "last_heartbeat": now,
+            "updated_at": now,
+            "broker_connected": self._broker is not None,
+        })
+        return state, rules.get("instruments") or []
+
+    async def _sync_positions(self) -> None:
+        open_rows = self._supabase.select(
+            "trades", {"closed_at": None}, "ref,opened_at,instrument"
+        ) or []
+        if not open_rows:
+            return
+
+        broker_positions = {str(p.get("id")): p for p in await self._broker.positions()}
+
+        for row in open_rows:
+            ref = str(row["ref"])
+            position = broker_positions.get(ref)
+            if position is not None:
+                # Still open: refresh floating P&L so the portal is live
+                self._supabase.update("trades", {"ref": ref}, {
+                    "pnl": position.get("profit"),
+                })
+                continue
+
+            # Gone at the broker: SL/TP hit or closed in a terminal — finalize
+            deal = await self._broker.closing_deal(ref)
+            now = _utc_now()
+            hold_hours = None
+            try:
+                opened = datetime.datetime.fromisoformat(
+                    row["opened_at"].replace("Z", "+00:00"))
+                hold_hours = round(
+                    (datetime.datetime.now(datetime.timezone.utc) - opened)
+                    .total_seconds() / 3600, 2)
+            except (KeyError, ValueError):
+                pass
+            self._supabase.update("trades", {"ref": ref}, {
+                "exit": deal.get("price"),
+                "pnl": deal.get("profit"),
+                "closed_at": now,
+                "hold_hours": hold_hours,
+            })
+            self._supabase.insert("decisions", {
+                "instrument": row.get("instrument", "?"),
+                "action": "close",
+                "detail": f"BROKER-SIDE EXIT (SL/TP or terminal close): position {ref}, "
+                          f"realized {deal.get('profit')}",
+            })
+            print(f"  finalized broker-side exit: {ref} pnl={deal.get('profit')}")
+
+    async def _snapshot_if_moved(self) -> None:
+        info = await self._broker.account_information()
+        equity = float(info.get("equity", 0))
+        if self._last_equity is not None and abs(equity - self._last_equity) < 0.01:
+            return
+        self._last_equity = equity
+        self._supabase.insert("account_snapshots", {
+            "currency": info.get("currency"),
+            "balance": info.get("balance"),
+            "equity": equity,
+            "margin_used": info.get("margin", 0),
+            "open_pnl": round(equity - float(info.get("balance", 0)), 2),
+            "today_pnl": 0,
+            "broker": f"{info.get('broker', '?')} ({info.get('server', '?')}, demo via MetaApi)",
+        })
+
+    async def _collect_candles(self, instruments: list) -> None:
+        """Record the latest 1-minute candle per watched instrument — the
+        market knowledge base that Stage 3 backtests and Stage 4 technical
+        signals train on. Duplicates (same symbol/timeframe/minute) are
+        skipped by the unique constraint."""
+        rows = []
+        for symbol in instruments:
+            try:
+                # Last two 1m candles: the closed one plus the forming one
+                # (the forming one gets overwritten-by-skip until it closes).
+                candles = await self._broker.recent_candles(symbol, "1m", 2)
+                for candle in candles or []:
+                    time_value = candle.get("time")
+                    if hasattr(time_value, "isoformat"):
+                        time_value = time_value.isoformat()
+                    rows.append({
+                        "symbol": symbol,
+                        "timeframe": "1m",
+                        "time": time_value,
+                        "open": candle.get("open"),
+                        "high": candle.get("high"),
+                        "low": candle.get("low"),
+                        "close": candle.get("close"),
+                        "tick_volume": candle.get("tickVolume"),
+                    })
+            except Exception as e:  # SDK raises its own exception types
+                print(f"  candle {symbol}: {e}")
+        if rows:
+            self._supabase.insert("market_candles", rows,
+                                  on_conflict="symbol,timeframe,time")
+
+    async def run(self) -> None:
+        signal.signal(signal.SIGINT, self._handle_stop)
+        signal.signal(signal.SIGTERM, self._handle_stop)
+
+        await self._connect_broker()
+        print(f"argus runner lit — cycle every {self._interval}s (Ctrl-C to stand down)")
+
+        try:
+            while not self._stopping:
+                try:
+                    self._cycle += 1
+                    state, instruments = self._beat_status()
+                    if self._broker is not None:
+                        await self._sync_positions()
+                        await self._snapshot_if_moved()
+                        await self._collect_candles(instruments)
+                    # Chart-trend analysis: form opinions (~1/min), grade
+                    # predictions whose horizon has passed (~1/3min).
+                    if self._cycle % 3 == 0:
+                        for symbol in instruments:
+                            self._analyzer.maybe_emit(symbol)
+                    if self._cycle % 10 == 0:
+                        self._analyzer.grade_due()
+                    print(f"  {_utc_now()}  state={state}")
+                except (SupabaseError, BrokerError) as e:
+                    print(f"  cycle error: {e}")
+                for _ in range(self._interval * 4):
+                    if self._stopping:
+                        break
+                    await asyncio.sleep(0.25)
+        finally:
+            try:
+                now = _utc_now()
+                self._supabase.update("bot_status", {"id": 1}, {
+                    "state": "standby", "last_heartbeat": now, "updated_at": now,
+                })
+                print("runner stood down — state=standby")
+            except SupabaseError as e:
+                print(f"failed to stand down cleanly: {e}")

@@ -1,0 +1,51 @@
+<!-- Signals — the news/sentiment pipeline output (Stage 2) -->
+<section class="ag-signals">
+    <header class="ag-page-header">
+        <div class="ag-page-eyebrow">signals · ΣΗΜΑΤΑ</div>
+        <h1 class="ag-page-title">What the eyes are reading.</h1>
+        <p class="ag-page-sub">Headlines scored for sentiment, mapped to instruments. Scores range −1 (bearish) to +1 (bullish).</p>
+    </header>
+
+    <!-- Filter row -->
+    <div class="ag-panel ag-signals-filters">
+        <div class="row g-2 align-items-end">
+            <div class="col-6 col-md-3">
+                <label class="form-label" for="agSignalInstrument">Instrument</label>
+                <select class="form-select form-select-sm" id="agSignalInstrument">
+                    <option value="">All instruments</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label" for="agSignalMinScore">Min strength |score|</label>
+                <select class="form-select form-select-sm" id="agSignalMinScore">
+                    <option value="0">Any</option>
+                    <option value="0.3">≥ 0.30</option>
+                    <option value="0.45">≥ 0.45 (action threshold)</option>
+                    <option value="0.6">≥ 0.60</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-6 text-md-end">
+                <span class="ag-signals-count" id="agSignalCount"></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="ag-panel mt-3">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>When</th>
+                        <th>Source</th>
+                        <th>Headline</th>
+                        <th>Instruments</th>
+                        <th class="ag-signals-score-col">Signal</th>
+                        <th>Outcome</th>
+                        <th>Actioned</th>
+                    </tr>
+                </thead>
+                <tbody id="agSignalsBody"></tbody>
+            </table>
+        </div>
+    </div>
+</section>

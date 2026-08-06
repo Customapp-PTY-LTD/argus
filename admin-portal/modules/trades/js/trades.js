@@ -1,0 +1,125 @@
+/**
+ * Argus — Trades (Stage 4 record)
+ * Closed trades from dataFunctions.getTrades(). Clicking a row toggles its
+ * reasoning — the same explanation the WhatsApp `explain <trade>` command
+ * will serve (docs/plan.md, Stage 5).
+ */
+
+async function initializeTrades() {
+    const trades = await dataFunctions.getTrades({});
+    renderTradeSummary(trades);
+    renderTradesTable(trades);
+}
+
+function renderTradeSummary(trades) {
+    const set = (id, text, signedValue) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = text;
+        if (signedValue !== undefined) {
+            el.classList.toggle('is-pos', signedValue > 0);
+            el.classList.toggle('is-neg', signedValue < 0);
+        }
+    };
+
+    const open = trades.filter(t => !t.closedAt);
+    const closed = trades.filter(t => t.closedAt);
+
+    set('agTradeCount', String(trades.length));
+    set('agTradeCountMeta', open.length + ' open · ' + closed.length + ' closed');
+
+    if (!closed.length) {
+        set('agTradeWinRate', '—');
+        set('agTradeNetPnl', '—');
+        set('agTradeAvgHold', '—');
+    } else {
+        const wins = closed.filter(t => t.pnl > 0).length;
+        const netPnl = closed.reduce((sum, t) => sum + t.pnl, 0);
+        const avgHold = closed.reduce((sum, t) => sum + t.holdHours, 0) / closed.length;
+        const currency = closed[0].currency;
+
+        // A losing record shows itself as a loss rate — no hiding behind
+        // a sub-50 "win rate".
+        const winPct = Math.round((wins / closed.length) * 100);
+        const rateLabel = document.getElementById('agTradeRateLabel');
+        if (winPct < 50) {
+            if (rateLabel) rateLabel.textContent = 'Loss rate · closed';
+            set('agTradeWinRate', (100 - winPct) + '%', -1);
+        } else {
+            if (rateLabel) rateLabel.textContent = 'Win rate · closed';
+            set('agTradeWinRate', winPct + '%', winPct > 50 ? 1 : 0);
+        }
+        set('agTradeNetPnl', dataFunctions.formatSignedMoney(netPnl, currency), netPnl);
+        set('agTradeAvgHold', avgHold < 1
+            ? Math.round(avgHold * 60) + 'm'
+            : avgHold.toFixed(1) + 'h');
+    }
+
+    const floatEl = document.getElementById('agTradeNetMeta');
+    if (floatEl) {
+        floatEl.innerHTML = open.length
+            ? dataFunctions.escapeHtml(
+                dataFunctions.formatSignedMoney(
+                    open.reduce((sum, t) => sum + t.pnl, 0), open[0].currency)
+                + ' floating on open positions')
+            : '&nbsp;';
+    }
+}
+
+function renderTradesTable(trades) {
+    const body = document.getElementById('agTradesBody');
+    if (!body) return;
+
+    const esc = dataFunctions.escapeHtml;
+
+    if (!trades.length) {
+        body.innerHTML = '<tr><td colspan="10"><div class="ag-empty"><i class="fas fa-right-left"></i>The record is empty — Argus has not yet struck.</div></td></tr>';
+        return;
+    }
+
+    body.innerHTML = trades.map(t => {
+        const sideChip = t.side === 'long'
+            ? '<span class="ag-chip ag-chip-long">long</span>'
+            : '<span class="ag-chip ag-chip-short">short</span>';
+        const pnlClass = t.pnl >= 0 ? 'ag-pos' : 'ag-neg';
+        const statusCell = t.closedAt
+            ? '<span class="ag-chip ag-chip-flat">closed</span>'
+            : '<span class="ag-chip ag-chip-amber">open</span>';
+        const openedCell = t.openedAt
+            ? `<span title="${esc(dataFunctions.formatTimeAgo(t.openedAt))}">${esc(dataFunctions.formatClock(t.openedAt))}</span>`
+            : '—';
+        const closedCell = t.closedAt
+            ? `<span title="${esc(dataFunctions.formatTimeAgo(t.closedAt))}">${esc(dataFunctions.formatClock(t.closedAt))}</span>`
+            : '—';
+
+        return `
+            <tr data-trade="${esc(t.id)}">
+                <td class="ag-trade-when">${statusCell}</td>
+                <td class="ag-trade-when">${openedCell}</td>
+                <td class="ag-trade-when">${closedCell}</td>
+                <td class="ag-trade-mono">${esc(t.id)}</td>
+                <td class="ag-trade-mono">${esc(t.instrument)}</td>
+                <td>${sideChip}</td>
+                <td class="ag-trade-mono text-end">${t.lots.toFixed(2)}</td>
+                <td class="ag-trade-mono text-end">${t.entry}</td>
+                <td class="ag-trade-mono text-end">${t.exit == null ? '—' : t.exit}</td>
+                <td class="ag-trade-mono text-end ${pnlClass}" ${t.closedAt ? '' : 'title="floating — refreshed live"'}>${esc(dataFunctions.formatSignedMoney(t.pnl, t.currency))}${t.closedAt ? '' : ' ~'}</td>
+            </tr>
+            <tr class="ag-trade-reason-row" data-reason-for="${esc(t.id)}" hidden>
+                <td colspan="10">
+                    <div class="ag-trade-reason">
+                        <i class="fas fa-feather"></i>
+                        <span class="label">why</span>
+                        <span>${esc(t.reason)}</span>
+                    </div>
+                </td>
+            </tr>`;
+    }).join('');
+
+    body.querySelectorAll('tr[data-trade]').forEach(row => {
+        row.addEventListener('click', () => {
+            const reasonRow = body.querySelector('tr[data-reason-for="' + row.getAttribute('data-trade') + '"]');
+            if (reasonRow) reasonRow.hidden = !reasonRow.hidden;
+        });
+    });
+}

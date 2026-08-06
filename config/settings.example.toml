@@ -1,4 +1,9 @@
 # Copy to config/settings.toml (gitignored) and fill in. No secrets in git.
+#
+# Environments (ARGUS_ENV=dev|demo|prod, default dev):
+#   dev/demo read config/settings.toml  - the DEMO account, always.
+#   prod reads config/settings.prod.toml - which must not exist until the
+#   Stage 7 go-live gate passes; the bot refuses to start in prod without it.
 
 [mt5]
 # Demo account only - argus refuses live accounts by design.
@@ -6,10 +11,23 @@ account = 0
 server = ""
 # Password comes from the MT5_PASSWORD environment variable, not this file.
 
-[trading]
-instruments = []        # e.g. ["EURUSD", "GBPUSD"]
-max_daily_loss_pct = 2.0
-risk_per_trade_pct = 0.5
+[oanda]
+# The broker layer (decision log 2026-08-06): OANDA v20 practice account.
+# The client refuses the live host in code - practice only by design.
+# Token: oanda.com -> Manage API Access (or OANDA_TOKEN env var).
+# account_id optional - the token's first account is used if omitted.
+token = ""
+account_id = ""
+
+[metaapi]
+# Legacy alternative (MT5 via MetaApi cloud bridge) - parked: their free tier
+# does not cover account deployment. See decision log 2026-08-06.
+account_id = ""
+token = ""
+
+# Risk parameters (risk %, daily loss cap, instruments, kill switch) live in
+# the shared database (risk_settings table) and are edited from the admin
+# portal's Risk & Settings page - the bot reads them every cycle.
 
 [news]
 sources = []            # filled in when the Stage 2 source decision is made
@@ -19,5 +37,12 @@ poll_interval_seconds = 60
 # Webhook credentials come from environment variables.
 allowed_numbers = []    # only these numbers may issue commands
 
-[storage]
-db_path = "data/argus.db"
+[supabase]
+# Shared project: the bot writes (service role), the admin portal reads (anon).
+# The real config/settings.toml is gitignored - never commit the service key.
+# Environment overrides: ARGUS_SUPABASE_URL, ARGUS_SUPABASE_SERVICE_KEY.
+url = "https://<project-ref>.supabase.co"
+service_role_key = ""
+
+[bot]
+heartbeat_interval_seconds = 15

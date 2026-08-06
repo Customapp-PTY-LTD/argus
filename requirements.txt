@@ -1,4 +1,5 @@
-# Pinned properly when Stage 1 starts; listed unpinned until then.
-MetaTrader5        # Windows-only - see control/open-questions.md on hosting
+# Pinned properly when Stage 1 completes; listed unpinned until then.
+metaapi-cloud-sdk  # MT5 via MetaApi cloud bridge - decision log 2026-08-06
 APScheduler
 requests
+# MetaTrader5      # only if the self-hosted Windows path is ever revisited

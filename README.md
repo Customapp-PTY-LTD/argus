@@ -20,13 +20,17 @@ The `control/` directory is the control space for the project - read it before t
 ```
 docs/plan.md          The founding project plan
 control/              Control space (status, gates, decisions, questions)
-src/argus/            Python package
+admin-portal/         Browser watch desk (appRouter + data-functions SPA,
+                      live against the shared Supabase DB) - see admin-portal/README.md
+supabase/             Schema migrations for the shared database
+src/argus/            Python package - `cd src && python3 -m argus` runs the
+                      heartbeat service (writes bot_status, honors kill switch)
   broker/             MT5 connection            (Stage 1)
   news/               News + sentiment pipeline (Stage 2)
   backtest/           Backtesting harness       (Stage 3)
   engine/             Decision engine + risk    (Stage 4)
   whatsapp/           WhatsApp control layer    (Stage 5)
-  storage/            SQLite trade/decision log (all stages)
+  storage/            Supabase (Postgres) client - trade/decision log (all stages)
 config/               Settings templates (secrets stay out of git)
 scripts/              One-off and stage-proving scripts
 ```

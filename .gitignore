@@ -2,6 +2,7 @@
 .env
 .env.*
 config/settings.toml
+config/settings.prod.toml
 
 # Data and logs - trade history lives in the DB, not git
 *.db

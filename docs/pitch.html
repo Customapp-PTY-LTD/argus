@@ -1,0 +1,374 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Argus — Πανόπτης · the all-seeing watch desk</title>
+<style>
+  :root {
+    --ink: #1e222b;
+    --muted: #676455;
+    --faint: #98937f;
+    --ground: #f6f4ee;
+    --panel: #ffffff;
+    --border: #ded9cb;
+    --border-soft: #e9e5d9;
+    --gold: #9a6d10;
+    --gold-dim: rgba(154, 109, 16, 0.10);
+    --aegean: #0e4a7d;
+    --aegean-2: #1668a5;
+    --hero-text: #ffffff;
+    --hero-muted: rgba(255, 255, 255, 0.78);
+    --hero-gold: #f2c14e;
+    --good: #177a4d;
+    --bad: #c03d3d;
+    --display: Optima, Candara, 'Gill Sans', 'Segoe UI', system-ui, sans-serif;
+    --body: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    --meander: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='10' viewBox='0 0 14 10'%3E%3Cpath d='M0 9 H2 V1 H12 V7 H6 V5 H10 V3 H4 V9 H14' fill='none' stroke='%239a6d10' stroke-width='1.3'/%3E%3C/svg%3E");
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #e6e9f0; --muted: #8b93a7; --faint: #5c6478;
+      --ground: #0b0e14; --panel: #11151f;
+      --border: #232a3b; --border-soft: #1a2030;
+      --gold: #e8b04b; --gold-dim: rgba(232, 176, 75, 0.14);
+      --aegean: #0d2f4e; --aegean-2: #11466f;
+      --good: #3ddc97; --bad: #ff7a7a;
+      --meander: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='10' viewBox='0 0 14 10'%3E%3Cpath d='M0 9 H2 V1 H12 V7 H6 V5 H10 V3 H4 V9 H14' fill='none' stroke='%23e8b04b' stroke-width='1.3'/%3E%3C/svg%3E");
+    }
+  }
+  :root[data-theme="dark"] {
+    --ink: #e6e9f0; --muted: #8b93a7; --faint: #5c6478;
+    --ground: #0b0e14; --panel: #11151f;
+    --border: #232a3b; --border-soft: #1a2030;
+    --gold: #e8b04b; --gold-dim: rgba(232, 176, 75, 0.14);
+    --aegean: #0d2f4e; --aegean-2: #11466f;
+    --good: #3ddc97; --bad: #ff7a7a;
+    --meander: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='10' viewBox='0 0 14 10'%3E%3Cpath d='M0 9 H2 V1 H12 V7 H6 V5 H10 V3 H4 V9 H14' fill='none' stroke='%23e8b04b' stroke-width='1.3'/%3E%3C/svg%3E");
+  }
+  :root[data-theme="light"] {
+    --ink: #1e222b; --muted: #676455; --faint: #98937f;
+    --ground: #f6f4ee; --panel: #ffffff;
+    --border: #ded9cb; --border-soft: #e9e5d9;
+    --gold: #9a6d10; --gold-dim: rgba(154, 109, 16, 0.10);
+    --aegean: #0e4a7d; --aegean-2: #1668a5;
+    --good: #177a4d; --bad: #c03d3d;
+    --meander: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='10' viewBox='0 0 14 10'%3E%3Cpath d='M0 9 H2 V1 H12 V7 H6 V5 H10 V3 H4 V9 H14' fill='none' stroke='%239a6d10' stroke-width='1.3'/%3E%3C/svg%3E");
+  }
+
+  body { background: var(--ground); color: var(--ink); font-family: var(--body);
+         line-height: 1.6; margin: 0; }
+  main { max-width: 860px; margin: 0 auto; padding: 0 1.5rem 4rem; }
+
+  /* ── Hero: the blue dome ─────────────────────────────────────────── */
+  .hero { background: linear-gradient(150deg, var(--aegean), var(--aegean-2));
+          color: var(--hero-text); padding: 3.5rem 1.5rem 3rem; }
+  .hero-inner { max-width: 860px; margin: 0 auto; display: flex;
+                gap: 2rem; align-items: center; flex-wrap: wrap; }
+  .hero h1 { font-family: var(--display); font-size: 3rem; margin: 0;
+             letter-spacing: 0.18em; font-weight: 550; text-wrap: balance; }
+  .hero h1 .gold { color: var(--hero-gold); }
+  .hero .epithet { font-family: var(--mono); color: var(--hero-gold);
+                   letter-spacing: 0.3em; font-size: 0.8rem; margin: 0.4rem 0 0.8rem; }
+  .hero p { color: var(--hero-muted); max-width: 34rem; margin: 0; font-size: 1.05rem; }
+  .hero .badge { display: inline-block; margin-top: 1.1rem; font-family: var(--mono);
+                 font-size: 0.72rem; letter-spacing: 0.14em; color: var(--hero-gold);
+                 border: 1px solid var(--hero-gold); border-radius: 4px;
+                 padding: 0.3rem 0.7rem; background: rgba(242, 193, 78, 0.14); }
+
+  /* ── Sections ─────────────────────────────────────────────────────── */
+  section { margin-top: 3.2rem; }
+  .eyebrow { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.24em;
+             text-transform: uppercase; color: var(--gold); margin: 0 0 0.4rem; }
+  h2 { font-family: var(--display); font-size: 1.7rem; font-weight: 600;
+       margin: 0 0 0.35rem; text-wrap: balance; }
+  .meander { height: 10px; width: 168px; background: var(--meander) repeat-x;
+             opacity: 0.55; margin: 0.9rem 0 1.3rem; }
+  p { max-width: 42rem; }
+  .lede { font-size: 1.06rem; }
+
+  /* ── Diagram ──────────────────────────────────────────────────────── */
+  figure { margin: 1.6rem 0 0; background: var(--panel); border: 1px solid var(--border);
+           border-radius: 12px; padding: 1.4rem; overflow-x: auto; }
+  figure svg { display: block; max-width: 100%; height: auto; margin: 0 auto;
+               color: var(--ink); }
+  figcaption { font-size: 0.85rem; color: var(--muted); margin-top: 0.9rem;
+               text-align: center; }
+
+  .vertices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem;
+              margin-top: 1.2rem; }
+  .vertex { background: var(--panel); border: 1px solid var(--border);
+            border-radius: 10px; padding: 1rem 1.1rem; }
+  .vertex h3 { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.14em;
+               text-transform: uppercase; color: var(--gold); margin: 0 0 0.4rem; }
+  .vertex p { font-size: 0.88rem; color: var(--muted); margin: 0; }
+  @media (max-width: 640px) { .vertices { grid-template-columns: 1fr; } }
+
+  /* ── Proof table ──────────────────────────────────────────────────── */
+  .proof { list-style: none; padding: 0; margin: 1.2rem 0 0; max-width: 46rem; }
+  .proof li { display: flex; gap: 0.7rem; padding: 0.55rem 0;
+              border-bottom: 1px solid var(--border-soft); align-items: baseline; }
+  .proof li:last-child { border-bottom: 0; }
+  .proof .tick { color: var(--good); font-weight: 700; flex: none; }
+  .proof .what { flex: 1; }
+  .proof .num { font-family: var(--mono); font-size: 0.82rem; color: var(--muted);
+                white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  table { border-collapse: collapse; margin-top: 1.2rem; font-size: 0.88rem;
+          min-width: 480px; }
+  .table-wrap { overflow-x: auto; }
+  th { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.12em;
+       text-transform: uppercase; color: var(--muted); text-align: left;
+       padding: 0.4rem 1rem 0.4rem 0; border-bottom: 1px solid var(--border); }
+  td { padding: 0.5rem 1rem 0.5rem 0; border-bottom: 1px solid var(--border-soft);
+       font-family: var(--mono); font-size: 0.84rem;
+       font-variant-numeric: tabular-nums; }
+  .pos { color: var(--good); } .neg { color: var(--bad); }
+
+  /* ── Stages ───────────────────────────────────────────────────────── */
+  .stages { list-style: none; padding: 0; margin: 1.2rem 0 0; max-width: 46rem;
+            counter-reset: stage; }
+  .stages li { display: flex; gap: 0.9rem; padding: 0.6rem 0; align-items: baseline;
+               border-bottom: 1px solid var(--border-soft); }
+  .stages li:last-child { border-bottom: 0; }
+  .stages .n { font-family: var(--mono); color: var(--faint); flex: none;
+               width: 1.4rem; text-align: right; }
+  .stages .s { flex: 1; }
+  .chip { font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.1em;
+          text-transform: uppercase; border-radius: 3px; padding: 0.14rem 0.5rem;
+          white-space: nowrap; }
+  .chip.done { color: var(--good); background: color-mix(in srgb, var(--good) 12%, transparent); }
+  .chip.next { color: var(--gold); background: var(--gold-dim); }
+  .chip.gated { color: var(--muted); background: color-mix(in srgb, var(--muted) 12%, transparent); }
+
+  .rules { max-width: 46rem; padding-left: 1.2rem; }
+  .rules li { margin-bottom: 0.5rem; }
+  .rules li::marker { color: var(--gold); }
+
+  .footer { margin-top: 3.5rem; text-align: center; }
+  .footer .meander { margin: 0 auto 0.5rem; }
+  .footer p { max-width: none; font-style: italic; color: var(--faint);
+              font-size: 0.85rem; }
+</style>
+
+<header class="hero">
+  <div class="hero-inner">
+    <svg width="86" height="86" viewBox="0 0 26 26" aria-hidden="true">
+      <g fill="none" stroke="#f2c14e" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M13 1.4 C 14 3, 16.6 4.9, 16.6 7.6 C 16.6 9.8, 15 11.3, 13 11.3 C 11 11.3, 9.4 9.8, 9.4 7.6 C 9.4 5.9, 10.4 4.7, 11.3 3.7 C 11.6 4.7, 12.2 5.3, 12.8 5.5 C 12.1 4.1, 12.3 2.6, 13 1.4 Z"/>
+        <path d="M13.2 6.8 C 14.2 7.7, 14.8 8.4, 14.8 9.2 C 14.8 10.2, 14 10.9, 13.1 10.9 C 12.2 10.9, 11.5 10.2, 11.5 9.3 C 11.5 8.5, 12.2 7.7, 13.2 6.8 Z"/>
+        <path d="M4.8 12.4 H21.2 M5.4 13.8 H20.6"/>
+        <path d="M5.4 13.8 C 6 16.5, 9.2 17.9, 13 17.9 C 16.8 17.9, 20 16.5, 20.6 13.8"/>
+        <circle cx="5.6" cy="10.9" r="1.4"/><circle cx="20.4" cy="10.9" r="1.4"/>
+        <path d="M8.7 17.6 L7 22.6 M6.1 23 H8 M13 17.9 V22.7 M12.1 23.1 H13.9 M17.3 17.6 L19 22.6 M18 23 H19.9"/>
+        <path d="M8 20.3 C 10 21.2, 16 21.2, 18 20.3"/>
+      </g>
+    </svg>
+    <div>
+      <h1>ARG<span class="gold">US</span></h1>
+      <div class="epithet">ΠΑΝΟΠΤΗΣ · THE ALL-SEEING</div>
+      <p>A news-trading watch desk: a bot that reads the market around the clock,
+         trades a demo account with every decision on the record, and answers to a
+         kill switch its humans hold.</p>
+      <span class="badge">PAPER · DEMO — NO REAL MONEY BY DESIGN</span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section>
+    <p class="eyebrow">The name</p>
+    <h2>A watchman who never closes all his eyes</h2>
+    <div class="meander"></div>
+    <p class="lede">In Greek myth, <strong>Argus Panoptes</strong> — "the all-seeing" — was
+       the hundred-eyed giant Hera trusted as her watchman. He never slept entirely:
+       whatever happened, some of his eyes were always open. That is the job
+       description of this system — eyes on every headline and every candle, around
+       the clock, on behalf of people who do sleep.</p>
+    <p>The emblem is a <strong>beacon tripod</strong>, and it earns its place: in
+       Aeschylus, the news of Troy's fall crossed the sea in a single night through a
+       chain of mountain-top signal fires — the fastest news network of the ancient
+       world. The city that received that signal was <em>Argos</em>. A bot that acts
+       on news before the market digests it is the same idea, twenty-eight centuries
+       on. In the live portal, the beacon's flame lights gold while the bot runs.</p>
+  </section>
+
+  <section>
+    <p class="eyebrow">The backend</p>
+    <h2>The triangle: one source of truth, three sides</h2>
+    <div class="meander"></div>
+    <p>Nothing talks to anything directly — every surface reads and writes one shared
+       database, so the portal can never disagree with the bot, and every action
+       leaves a row behind.</p>
+
+    <figure>
+      <svg viewBox="0 0 880 540" role="img"
+           aria-label="Architecture triangle: the bot writes trades, decisions and market data to the shared database; the watch-desk portal reads it live and writes risk settings back; the bot obeys those rules each cycle. The bot reaches the broker through the MetaApi cloud bridge to the Exness MT5 demo account.">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7"
+                  markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+          </marker>
+        </defs>
+
+        <!-- Vertex: Supabase (top center) -->
+        <rect x="330" y="20" width="220" height="68" rx="10" fill="none"
+              stroke="#b8860b" stroke-width="2"/>
+        <text x="440" y="49" text-anchor="middle" font-size="15" font-weight="700"
+              fill="currentColor" font-family="ui-monospace, Menlo, monospace">SUPABASE</text>
+        <text x="440" y="70" text-anchor="middle" font-size="11" fill="currentColor"
+              opacity="0.72">the record · single source of truth</text>
+
+        <!-- Vertex: Bot (bottom left) -->
+        <rect x="60" y="280" width="210" height="88" rx="10" fill="none"
+              stroke="currentColor" stroke-width="1.5"/>
+        <text x="165" y="308" text-anchor="middle" font-size="15" font-weight="700"
+              fill="currentColor" font-family="ui-monospace, Menlo, monospace">BOT · Python</text>
+        <text x="165" y="330" text-anchor="middle" font-size="11" fill="currentColor"
+              opacity="0.72">the watchman: executes, records,</text>
+        <text x="165" y="346" text-anchor="middle" font-size="11" fill="currentColor"
+              opacity="0.72">heartbeats, obeys the rules</text>
+
+        <!-- Vertex: Portal (bottom right) -->
+        <rect x="610" y="280" width="210" height="88" rx="10" fill="none"
+              stroke="currentColor" stroke-width="1.5"/>
+        <text x="715" y="308" text-anchor="middle" font-size="15" font-weight="700"
+              fill="currentColor" font-family="ui-monospace, Menlo, monospace">WATCH DESK</text>
+        <text x="715" y="330" text-anchor="middle" font-size="11" fill="currentColor"
+              opacity="0.72">the humans' window: live equity,</text>
+        <text x="715" y="346" text-anchor="middle" font-size="11" fill="currentColor"
+              opacity="0.72">trade log, risk settings, kill switch</text>
+
+        <!-- Left edges: bot -> DB (solid), DB -> bot (dashed) -->
+        <line x1="205" y1="278" x2="410" y2="96" stroke="currentColor"
+              stroke-width="1.5" marker-end="url(#arr)"/>
+        <line x1="368" y1="100" x2="163" y2="278" stroke="currentColor"
+              stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+        <!-- Left labels: horizontal plates on the lines -->
+        <g font-size="11" font-family="inherit">
+          <rect x="212" y="142" width="216" height="20" rx="4"
+                style="fill: var(--panel)"/>
+          <text x="320" y="156" text-anchor="middle" fill="currentColor" opacity="0.9">writes trades · decisions · candles</text>
+          <rect x="150" y="216" width="150" height="20" rx="4"
+                style="fill: var(--panel)"/>
+          <text x="225" y="230" text-anchor="middle" fill="currentColor" opacity="0.9">reads rules each cycle</text>
+        </g>
+
+        <!-- Right edges: DB -> portal (solid), portal -> DB (dashed) -->
+        <line x1="470" y1="96" x2="675" y2="278" stroke="currentColor"
+              stroke-width="1.5" marker-end="url(#arr)"/>
+        <line x1="717" y1="278" x2="512" y2="100" stroke="currentColor"
+              stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+        <!-- Right labels -->
+        <g font-size="11" font-family="inherit">
+          <rect x="452" y="142" width="168" height="20" rx="4"
+                style="fill: var(--panel)"/>
+          <text x="536" y="156" text-anchor="middle" fill="currentColor" opacity="0.9">live reads · 30s refresh</text>
+          <rect x="580" y="216" width="176" height="20" rx="4"
+                style="fill: var(--panel)"/>
+          <text x="668" y="230" text-anchor="middle" fill="currentColor" opacity="0.9">kill switch · risk settings</text>
+        </g>
+
+        <!-- Broker chain below the bot -->
+        <line x1="165" y1="370" x2="165" y2="428" stroke="currentColor"
+              stroke-width="1.5" marker-end="url(#arr)"/>
+        <text x="178" y="404" font-size="11" fill="currentColor" opacity="0.85">orders · prices</text>
+        <rect x="82" y="432" width="166" height="44" rx="8" fill="none"
+              stroke="currentColor" stroke-width="1.2"/>
+        <text x="165" y="459" text-anchor="middle" font-size="12.5" fill="currentColor"
+              font-family="ui-monospace, Menlo, monospace">MetaApi cloud</text>
+        <line x1="250" y1="454" x2="330" y2="454" stroke="currentColor"
+              stroke-width="1.2" marker-end="url(#arr)"/>
+        <rect x="334" y="432" width="200" height="44" rx="8" fill="none"
+              stroke="currentColor" stroke-width="1.2"/>
+        <text x="434" y="450" text-anchor="middle" font-size="12.5" fill="currentColor"
+              font-family="ui-monospace, Menlo, monospace">Exness MT5 · DEMO</text>
+        <text x="434" y="467" text-anchor="middle" font-size="10.5" fill="currentColor"
+              opacity="0.7">refuses real accounts, in code</text>
+        <text x="660" y="450" font-size="11" fill="currentColor"
+              opacity="0.6">no terminal, no VM, no VPS —</text>
+        <text x="660" y="466" font-size="11" fill="currentColor"
+              opacity="0.6">nothing of ours stays switched on</text>
+      </svg>
+      <figcaption>Solid arrows carry data out; dashed arrows carry control back.
+        The kill switch flipped in the portal reaches the bot within one
+        15-second heartbeat.</figcaption>
+    </figure>
+
+    <div class="vertices">
+      <div class="vertex">
+        <h3>Bot — the watchman</h3>
+        <p>Python service, runs anywhere. Executes trades through the broker with
+           stop-loss and take-profit attached, babysits open positions, records
+           market candles every cycle, and refuses anything the rules forbid.</p>
+      </div>
+      <div class="vertex">
+        <h3>Supabase — the record</h3>
+        <p>Every trade with its reason, every decision (including refusals), every
+           equity snapshot and price candle. No anonymous trades — the audit trail
+           is the product's spine.</p>
+      </div>
+      <div class="vertex">
+        <h3>Watch desk — the window</h3>
+        <p>A live portal: equity curve, open positions with moving P&amp;L, the trade
+           log, and the controls — risk limits, watched instruments, and a kill
+           switch the bot obeys within one heartbeat.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <p class="eyebrow">Proven, not promised</p>
+    <h2>What already works — on a real demo account</h2>
+    <div class="meander"></div>
+    <ul class="proof">
+      <li><span class="tick">✓</span><span class="what">Live connection to a broker demo account through the cloud bridge</span><span class="num">Exness · $10,000 paper</span></li>
+      <li><span class="tick">✓</span><span class="what">Real trades executed and closed from the command line, reasons logged</span><span class="num">EURUSD · US30m</span></li>
+      <li><span class="tick">✓</span><span class="what">Stops and targets ride on every order — the broker enforces exits server-side</span><span class="num">SL −0.5% · TP +0.75%</span></li>
+      <li><span class="tick">✓</span><span class="what">Kill switch: flipped in the portal, bot pauses itself</span><span class="num">&lt; 15 s</span></li>
+      <li><span class="tick">✓</span><span class="what">Guardrails refuse off-list instruments and over-limit positions — refusals are logged too</span><span class="num">on the record</span></li>
+      <li><span class="tick">✓</span><span class="what">Market knowledge base accumulating: minute and hourly candles per index</span><span class="num">6,000+ rows day one</span></li>
+      <li><span class="tick">✓</span><span class="what">Honest failure modes: a crashed bot shows as "stale — no heartbeat", never as running</span><span class="num">by design</span></li>
+    </ul>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Trade</th><th>Instrument</th><th>Entry</th><th>Exit</th><th>P&amp;L</th></tr></thead>
+        <tbody>
+          <tr><td>first ever</td><td>EURUSD</td><td>1.15488</td><td>1.15490</td><td class="pos">+$0.02</td></tr>
+          <tr><td>first index</td><td>US30m (Dow)</td><td>54,530.6</td><td>54,527.5</td><td class="neg">−$0.16</td></tr>
+          <tr><td>lifecycle test</td><td>US30m · US500m · USTECm</td><td colspan="2">3 longs riding with SL/TP</td><td>live</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="font-size:0.85rem; color: var(--muted); margin-top:0.8rem;">
+      Cents, deliberately: these trades prove the machinery, not a strategy.
+      The strategy earns its position sizes by surviving the gates below.</p>
+  </section>
+
+  <section>
+    <p class="eyebrow">Discipline</p>
+    <h2>Staged gates: nothing trades on vibes</h2>
+    <div class="meander"></div>
+    <p>The build order is a contract with itself, kept in a written control space —
+       every decision dated and reasoned, including the reversals. No stage starts
+       until the previous gate passes honestly.</p>
+    <ul class="stages">
+      <li><span class="n">1</span><span class="s">Broker connection — live prices, a real trade in and out</span><span class="chip done">passed</span></li>
+      <li><span class="n">2</span><span class="s">News &amp; sentiment pipeline — headlines scored, logged, zero trading code</span><span class="chip next">next</span></li>
+      <li><span class="n">3</span><span class="s">Backtesting — did the signal actually predict? Written up honestly, even "no edge"</span><span class="chip gated">gated</span></li>
+      <li><span class="n">4</span><span class="s">Decision engine — sentiment + chart analysis, trades with full reasoning; learning is offline retraining, re-backtested before deployment</span><span class="chip gated">gated</span></li>
+      <li><span class="n">5</span><span class="s">WhatsApp control — status, pause, "explain that trade"</span><span class="chip gated">gated</span></li>
+      <li><span class="n">7</span><span class="s">Go-live — a separate, deliberate decision after sustained honest demo performance; requires an FSCA-regulated, ZAR-capable broker and a security review</span><span class="chip gated">gated</span></li>
+    </ul>
+    <ul class="rules">
+      <li><strong>No real money.</strong> Demo-only is enforced in code — the bot refuses live accounts.</li>
+      <li><strong>Every trade carries its reason.</strong> No anonymous entries, ever.</li>
+      <li><strong>Learning is offline.</strong> Batch retraining on the logged record, re-backtested — never live improvisation.</li>
+      <li><strong>Running cost today:</strong> ± $12/month for the broker bridge. No servers, no VMs, nothing to babysit.</li>
+    </ul>
+  </section>
+
+  <div class="footer">
+    <div class="meander"></div>
+    <p>«πάντα ὁρῶν» — ever watching</p>
+  </div>
+</main>

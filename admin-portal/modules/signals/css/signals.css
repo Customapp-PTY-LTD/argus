@@ -1,0 +1,54 @@
+/* Signals module */
+
+.ag-signals-filters { padding: 0.85rem 1.25rem; }
+.ag-signals-count {
+    font-family: var(--ag-font-mono);
+    font-size: 0.72rem;
+    color: var(--ag-text-faint);
+}
+
+.ag-signals-score-col { min-width: 150px; }
+
+/* Diverging score cell: red left of midpoint, green right, numeric label always shown */
+.ag-score-cell { display: flex; align-items: center; gap: 0.55rem; }
+.ag-score-track {
+    position: relative;
+    width: 84px;
+    height: 6px;
+    background: var(--ag-border-soft);
+    border-radius: 3px;
+    flex: none;
+}
+.ag-score-track::after {
+    /* neutral midpoint tick */
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: -2px;
+    width: 1px;
+    height: 10px;
+    background: var(--ag-text-faint);
+}
+.ag-score-fill {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    border-radius: 3px;
+}
+.ag-score-fill.pos { left: 50%; background: var(--ag-mark-green); }
+.ag-score-fill.neg { right: 50%; background: var(--ag-mark-red); }
+.ag-score-value {
+    font-family: var(--ag-font-mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    min-width: 3.2rem;
+}
+
+.ag-signal-headline { color: var(--ag-text); font-size: 0.88rem; }
+.ag-signal-when, .ag-signal-source {
+    font-family: var(--ag-font-mono);
+    font-size: 0.74rem;
+    color: var(--ag-text-muted);
+    white-space: nowrap;
+}
+.ag-signal-instruments .ag-chip { margin-right: 0.25rem; }

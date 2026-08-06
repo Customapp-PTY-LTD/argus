@@ -1,0 +1,83 @@
+"""Entry point: `python -m argus <command>` from src/ (or with src on PYTHONPATH).
+
+Commands:
+  run                                  runner service: heartbeat + live trade
+                                       sync + equity snapshots (default)
+  trade buy  SYMBOL LOTS --reason ...  open a manual long  (logged with its why)
+  trade sell SYMBOL LOTS --reason ...  open a manual short (logged with its why)
+       [--sl PRICE] [--tp PRICE]       broker-side stop-loss / take-profit
+  trade close POSITION_ID              close a position, record realized P&L
+  trade positions                      list open positions at the broker
+
+Manual trades are Stage-1-era plumbing: the same execution + audit layer the
+Stage 4 engine will drive, with a human pulling the trigger until Stage 3
+shows a defensible edge (control/stage-gates.md).
+"""
+
+import argparse
+import asyncio
+
+from . import config
+from .storage.supabase_client import SupabaseClient
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="argus", description="argus bot runner")
+    sub = parser.add_subparsers(dest="command")
+
+    run_parser = sub.add_parser("run", help="runner service (heartbeat + trade sync)")
+    run_parser.add_argument("--interval", type=int, default=None,
+                            help="cycle interval in seconds (default: from config)")
+
+    trade_parser = sub.add_parser("trade", help="manual trade operations")
+    trade_sub = trade_parser.add_subparsers(dest="trade_command", required=True)
+
+    for side, label in (("buy", "long"), ("sell", "short")):
+        p = trade_sub.add_parser(side, help=f"open a manual {label}")
+        p.add_argument("symbol", help="exact broker symbol, case-sensitive (e.g. US30m)")
+        p.add_argument("lots", type=float, help="e.g. 0.05")
+        p.add_argument("--reason", required=True,
+                       help="why this trade — recorded in the log, no anonymous trades")
+        p.add_argument("--sl", type=float, default=None,
+                       help="stop-loss price override (default: risk profile's -X%%)")
+        p.add_argument("--tp", type=float, default=None,
+                       help="take-profit price override (default: risk profile's +Y%%)")
+        p.add_argument("--no-exits", action="store_true",
+                       help="deliberately open without SL/TP (not recommended)")
+
+    close_parser = trade_sub.add_parser("close", help="close a position")
+    close_parser.add_argument("position_id", help="position id (see `trade positions`)")
+
+    trade_sub.add_parser("positions", help="list open positions")
+
+    args = parser.parse_args()
+    settings = config.load()
+
+    if args.command == "trade":
+        from . import trading  # lazy: pulls in the MetaApi SDK
+        if args.trade_command in ("buy", "sell"):
+            side = "long" if args.trade_command == "buy" else "short"
+            # Symbols pass through as typed — MT5 names are case-sensitive
+            # (Exness's 'm' suffix is lowercase: US30m, not US30M).
+            asyncio.run(trading.open_trade(settings, args.symbol, side,
+                                           args.lots, args.reason,
+                                           stop_loss=args.sl, take_profit=args.tp,
+                                           no_exits=args.no_exits))
+        elif args.trade_command == "close":
+            asyncio.run(trading.close_trade(settings, args.position_id))
+        elif args.trade_command == "positions":
+            asyncio.run(trading.list_positions(settings))
+        return
+
+    # default: runner service
+    from .runner import Runner  # lazy: may pull in the MetaApi SDK
+    supabase = SupabaseClient(
+        settings["supabase"]["url"],
+        settings["supabase"]["service_role_key"],
+    )
+    interval = getattr(args, "interval", None) or settings["bot"]["heartbeat_interval_seconds"]
+    asyncio.run(Runner(supabase, settings, interval).run())
+
+
+if __name__ == "__main__":
+    main()

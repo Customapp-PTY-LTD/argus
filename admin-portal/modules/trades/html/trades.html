@@ -1,0 +1,61 @@
+<!-- Trades — the closed-trade record; every trade carries its reasoning (Stage 4) -->
+<section class="ag-trades">
+    <header class="ag-page-header">
+        <div class="ag-page-eyebrow">trades · ΠΕΠΡΑΓΜΕΝΑ</div>
+        <h1 class="ag-page-title">The record.</h1>
+        <p class="ag-page-sub">Every trade — open and closed — with the reasoning behind it. The raw material for offline retraining.</p>
+    </header>
+
+    <!-- Summary tiles -->
+    <div class="row g-3">
+        <div class="col-6 col-xl-3">
+            <div class="ag-stat">
+                <div class="ag-stat-label">Trades</div>
+                <div class="ag-stat-value" id="agTradeCount">—</div>
+                <div class="ag-stat-meta" id="agTradeCountMeta">—</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="ag-stat">
+                <div class="ag-stat-label" id="agTradeRateLabel">Win rate · closed</div>
+                <div class="ag-stat-value" id="agTradeWinRate">—</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="ag-stat">
+                <div class="ag-stat-label">Realized P&amp;L</div>
+                <div class="ag-stat-value" id="agTradeNetPnl">—</div>
+                <div class="ag-stat-meta" id="agTradeNetMeta">&nbsp;</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="ag-stat">
+                <div class="ag-stat-label">Avg hold · closed</div>
+                <div class="ag-stat-value" id="agTradeAvgHold">—</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="ag-panel mt-3">
+        <div class="ag-panel-title"><i class="fas fa-right-left"></i> All trades — click a row for its reasoning</div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Status</th>
+                        <th>Opened</th>
+                        <th>Closed</th>
+                        <th>Ref</th>
+                        <th>Instrument</th>
+                        <th>Side</th>
+                        <th class="text-end">Lots</th>
+                        <th class="text-end">Entry</th>
+                        <th class="text-end">Exit</th>
+                        <th class="text-end">P&amp;L</th>
+                    </tr>
+                </thead>
+                <tbody id="agTradesBody"></tbody>
+            </table>
+        </div>
+    </div>
+</section>

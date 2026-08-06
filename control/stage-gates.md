@@ -4,16 +4,16 @@ Each stage has an entry gate (what must be true to start) and an exit gate (what
 
 ---
 
-## Stage 1 - MT5 demo connection
+## Stage 1 - MT5 demo connection — GATE PASSED 2026-08-06
 
 **Entry:**
-- [ ] Broker chosen and MT5 demo account opened
-- [ ] Decided where the MT5 terminal + backend run (terminal must stay running)
+- [x] Broker chosen and MT5 demo account opened - MetaQuotes-Demo instant demo `5054026237` (USD, $100k paper). A ZAR broker demo can replace it later without code changes.
+- [x] Decided where the MT5 terminal + backend run - nobody hosts a terminal: MetaApi cloud bridge (decision log 2026-08-06); the bot runs on the Mac for now.
 
 **Exit:**
-- [ ] Python pulls live price data from the demo account
-- [ ] A manual test trade placed and closed from Python, end to end
-- [ ] Connection recovery understood (what happens when the terminal restarts)
+- [x] Python pulls live price data from the demo account - `scripts/stage1_metaapi_probe.py`, EURUSD bid/ask live.
+- [x] A manual test trade placed and closed from Python, end to end - 0.01 lots EURUSD, position 57851619078 opened and closed 2026-08-06.
+- [x] Connection recovery understood - MetaApi holds the server-side connection; each bot run reconnects via websocket. Deploy-from-cold was exercised on the first probe run (account was UNDEPLOYED; probe deployed it). Failure mode to watch: MetaApi credit exhaustion undeploys the account and the probe fails with a Forbidden error - top up and rerun.
 
 ## Stage 2 - News/sentiment pipeline (standalone)
 

@@ -1,0 +1,37 @@
+/* Trades module */
+
+.ag-trades tbody tr[data-trade] { cursor: pointer; }
+
+.ag-trade-mono {
+    font-family: var(--ag-font-mono);
+    font-size: 0.78rem;
+}
+.ag-trade-when {
+    font-family: var(--ag-font-mono);
+    font-size: 0.74rem;
+    color: var(--ag-text-muted);
+    white-space: nowrap;
+}
+
+/* Expandable reasoning row */
+.ag-trade-reason-row td {
+    background: var(--ag-panel-2) !important;
+    border-bottom: 1px solid var(--ag-border) !important;
+    padding: 0.75rem 1.1rem;
+}
+.ag-trade-reason {
+    display: flex;
+    gap: 0.6rem;
+    align-items: baseline;
+    font-size: 0.85rem;
+    color: var(--ag-text);
+}
+.ag-trade-reason i { color: var(--ag-accent); font-size: 0.75rem; }
+.ag-trade-reason .label {
+    font-family: var(--ag-font-mono);
+    font-size: 0.64rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ag-text-faint);
+    white-space: nowrap;
+}

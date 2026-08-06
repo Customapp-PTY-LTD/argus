@@ -1,0 +1,67 @@
+<!-- Bot Brain — the bot's live chart-trend reasoning, human-correctable -->
+<section class="ag-brain">
+    <header class="ag-page-header">
+        <div class="ag-page-eyebrow">bot brain · ΝΟΥΣ</div>
+        <h1 class="ag-page-title">What the watchman thinks.</h1>
+        <p class="ag-page-sub">Live chart-trend reasoning per instrument, refreshed every analysis pass.
+            Correct the thinking below — the bot reads your corrections on its next pass.</p>
+    </header>
+
+    <!-- Current thinking per instrument -->
+    <div class="row g-3" id="agBrainCards"></div>
+
+    <div class="row g-3 mt-1">
+        <div class="col-lg-5">
+            <div class="ag-panel h-100">
+                <div class="ag-panel-title"><i class="fas fa-sliders"></i> Tune the thinking</div>
+                <form id="agBrainForm">
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <label class="form-label" for="agBrainMinOpinion">Opinion threshold (0–1)</label>
+                            <input type="number" class="form-control" id="agBrainMinOpinion" min="0.05" max="0.9" step="0.05" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label" for="agBrainHorizon">Prediction horizon (min)</label>
+                            <input type="number" class="form-control" id="agBrainHorizon" min="5" max="240" step="5" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label" for="agBrainCooldown">Signal cooldown (min)</label>
+                            <input type="number" class="form-control" id="agBrainCooldown" min="1" max="120" step="1" required>
+                        </div>
+                        <div class="col-12"><hr class="my-1"></div>
+                        <div class="col-4">
+                            <label class="form-label" for="agBrainWTrend">Trend weight</label>
+                            <input type="number" class="form-control" id="agBrainWTrend" min="0" max="1" step="0.05" required>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label" for="agBrainWRsi">RSI weight</label>
+                            <input type="number" class="form-control" id="agBrainWRsi" min="0" max="1" step="0.05" required>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label" for="agBrainWMomentum">Momentum weight</label>
+                            <input type="number" class="form-control" id="agBrainWMomentum" min="0" max="1" step="0.05" required>
+                        </div>
+                        <div class="col-12 d-flex align-items-center gap-3">
+                            <button type="submit" class="btn btn-primary btn-sm">Save corrections</button>
+                            <span id="agBrainSaveNote" class="ag-brain-note"></span>
+                        </div>
+                        <div class="col-12">
+                            <p class="ag-brain-hint">Weights are normalized automatically. Raising the
+                            opinion threshold makes the bot quieter but more selective; the horizon is
+                            how far ahead each opinion is graded against reality.</p>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="ag-panel h-100">
+                <div class="ag-panel-title"><i class="fas fa-graduation-cap"></i> Recent opinions — grade them
+                    <span class="ag-brain-accuracy" id="agBrainAccuracy"></span>
+                </div>
+                <div id="agBrainOpinions"></div>
+            </div>
+        </div>
+    </div>
+</section>
