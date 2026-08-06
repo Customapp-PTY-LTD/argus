@@ -4,6 +4,13 @@ Every meaningful decision, newest first. Format: date, decision, reasoning, alte
 
 ---
 
+## 2026-08-06 - Users, environments, branches, and a public link
+
+- **Users:** the portal is behind Supabase Auth (email/password). All portal reads/writes require a signed-in user (RLS `to authenticated`); the bot's service role is unaffected. Accounts are issued with `scripts/create_user.py` (operator-only - needs the service key). First user: aidan@customapp.co.za. Per-user broker accounts (user 1 vs user 2 trading different accounts) is future work - the auth foundation for it now exists.
+- **Environments:** `ARGUS_ENV` = dev | demo | prod. dev/demo ALWAYS run the demo account (`config/settings.toml`); prod reads `config/settings.prod.toml`, which must not exist until the Stage 7 go-live gate passes - the bot refuses to start in prod without it, and the portal's prod entry is deliberately empty. Structurally, prod cannot look at money until we provision it on purpose.
+- **Branches:** `dev` (work) → `demo` (manager-demo line, deployed) → `prod` (money era). Pushed to GitHub (Customapp-PTY-LTD/argus).
+- **Hosting:** AWS Amplify app `Argus` (dw5eoj619arom, eu-west-1), manual zip deploys of `admin-portal/` for now (git-connected CI later if wanted). Live at https://demo.dw5eoj619arom.amplifyapp.com and **https://argus.customapp.co.za** (Route53 zone in-account; certificate auto-validating).
+
 ## 2026-08-06 - Backtests page replaced by Bot Brain (human-correctable thinking)
 
 - **Decision:** the portal's Backtests page is retired (Stage 3 backtests will surface their results elsewhere when they exist) in favor of **Bot Brain**: the bot publishes its current reasoning per instrument (`brain_state`, every analysis pass, opinionated or not), and the human corrects the thinking two ways - (a) tuning `brain_settings` (opinion threshold, prediction horizon, cooldown, evidence weights), read by the bot on its next pass; (b) per-opinion agree/disagree verdicts on signals (`human_verdict`), which become labeled data for Stage 6 offline retraining.
