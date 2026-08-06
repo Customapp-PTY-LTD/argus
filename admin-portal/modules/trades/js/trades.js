@@ -8,7 +8,8 @@
 const AG_ORIGIN_STORE = 'argus_trades_origin';
 
 function agTradeOrigin() {
-    return localStorage.getItem(AG_ORIGIN_STORE) || 'bot';
+    const stored = localStorage.getItem(AG_ORIGIN_STORE);
+    return stored && stored !== 'bot-default' ? stored : 'all';
 }
 
 function agFilterByOrigin(trades) {
@@ -119,7 +120,7 @@ function renderTradesTable(trades) {
 
     if (!trades.length) {
         const msg = agTradeOrigin() === 'bot'
-            ? 'Argus has not placed a trade yet — the pilot trades only strong signals (|score| ≥ 0.5). Its first trade will appear here with the signal that caused it.'
+            ? 'No signal-driven trades yet — argus trades its own signals only at strong conviction (|score| ≥ 0.5). The first one lands here with its reasoning.'
             : 'Nothing here under this filter.';
         body.innerHTML = '<tr><td colspan="10"><div class="ag-empty"><i class="fas fa-right-left"></i>' + msg + '</div></td></tr>';
         return;
@@ -131,7 +132,7 @@ function renderTradesTable(trades) {
             : '<span class="ag-chip ag-chip-short">short</span>';
         const pnlClass = t.pnl >= 0 ? 'ag-pos' : 'ag-neg';
         const originChip = t.origin === 'bot'
-            ? '<span class="ag-chip ag-chip-info" title="argus traded this on its own signal">argus</span> '
+            ? '<span class="ag-chip ag-chip-info" title="argus traded this on its own signal">signal</span> '
             : (t.origin === 'test'
                 ? '<span class="ag-chip ag-chip-flat" title="plumbing test — excluded from all statistics">test</span> '
                 : '');
