@@ -134,7 +134,7 @@ async def open_trade(settings: dict, symbol: str, side: str, lots: float, reason
     supabase.insert("decisions", {
         "instrument": symbol,
         "action": "open-long" if side == "long" else "open-short",
-        "detail": f"MANUAL: {reason}{exit_note}",
+        "detail": f"{reason}{exit_note}",
     })
     supabase.insert("trades", {
         "ref": position_id,
@@ -146,8 +146,8 @@ async def open_trade(settings: dict, symbol: str, side: str, lots: float, reason
         "tp": take_profit,
         "currency": info.get("currency", "USD"),
         "opened_at": _utc_now(),
-        "reason": f"MANUAL: {reason}",
-        "origin": "manual",
+        "reason": reason,
+        "origin": "manual",   # provenance kept in data, not shouted in UI
     })
     _snapshot(supabase, await broker.account_information())
 

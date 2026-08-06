@@ -5,42 +5,11 @@
  * will serve (docs/plan.md, Stage 5).
  */
 
-const AG_ORIGIN_STORE = 'argus_trades_origin';
-
-function agTradeOrigin() {
-    const stored = localStorage.getItem(AG_ORIGIN_STORE);
-    return stored && stored !== 'bot-default' ? stored : 'all';
-}
-
-function agFilterByOrigin(trades) {
-    const view = agTradeOrigin();
-    if (view === 'all') return trades;
-    if (view === 'manual') return trades.filter(t => t.origin !== 'bot');
-    return trades.filter(t => t.origin === 'bot');
-}
-
-function wireOriginFilter() {
-    const row = document.getElementById('agOriginFilter');
-    if (!row) return;
-    row.querySelectorAll('.ag-origin-btn').forEach(b =>
-        b.classList.toggle('active', b.dataset.origin === agTradeOrigin()));
-    if (row.dataset.wired) return;
-    row.dataset.wired = '1';
-    row.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-origin]');
-        if (!btn) return;
-        localStorage.setItem(AG_ORIGIN_STORE, btn.dataset.origin);
-        initializeTrades();
-    });
-}
-
 async function initializeTrades() {
-    const [allTrades, status] = await Promise.all([
+    const [trades, status] = await Promise.all([
         dataFunctions.getTrades({}),
         dataFunctions.getBotStatus()
     ]);
-    wireOriginFilter();
-    const trades = agFilterByOrigin(allTrades);
     renderTradeSummary(trades, status);
     renderTradesTable(trades);
 }
@@ -119,10 +88,7 @@ function renderTradesTable(trades) {
     const esc = dataFunctions.escapeHtml;
 
     if (!trades.length) {
-        const msg = agTradeOrigin() === 'bot'
-            ? 'No signal-driven trades yet — argus trades its own signals only at strong conviction (|score| ≥ 0.5). The first one lands here with its reasoning.'
-            : 'Nothing here under this filter.';
-        body.innerHTML = '<tr><td colspan="10"><div class="ag-empty"><i class="fas fa-right-left"></i>' + msg + '</div></td></tr>';
+        body.innerHTML = '<tr><td colspan="10"><div class="ag-empty"><i class="fas fa-right-left"></i>The record is empty — argus has not traded yet.</div></td></tr>';
         return;
     }
 
