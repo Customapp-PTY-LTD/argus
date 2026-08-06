@@ -115,48 +115,77 @@ class Runner:
             })
             print(f"  finalized broker-side exit: {ref} pnl={deal.get('profit')}")
 
-    async def _expire_pilot_trades(self) -> None:
-        """Time-stop: a pilot trade lives as long as its signal's prediction
-        horizon. If neither SL nor TP fired by then, close it and book the
-        result — holds match convictions, no zombie positions."""
-        horizon = int(self._analyzer._settings()["horizon_minutes"])
-        cutoff = (datetime.datetime.now(datetime.timezone.utc)
-                  - datetime.timedelta(minutes=horizon)).isoformat()
+    async def _manage_pilot_trades(self, rules: dict) -> None:
+        """Time-decay exits: profit AND elapsed time decide together.
+        For each open signal trade, with horizon H, target T% and stop S%:
+          1. past 50% of H and holding ≥ half the target → take the profit
+             (time spent erodes how much patience a gain deserves)
+          2. past 75% of H and losing ≥ half the stop → cut it
+             (a losing thesis doesn't earn the full horizon)
+          3. past 100% of H → close regardless (conviction expired)
+        Broker-side SL/TP still guard the extremes in between cycles."""
         rows = self._supabase.select(
             "trades",
-            {"closed_at": None, "origin": "bot", "opened_at": f"lte.{cutoff}"},
-            "ref,instrument,opened_at") or []
+            {"closed_at": None, "origin": "bot"},
+            "ref,instrument,side,entry,opened_at") or []
+        if not rows:
+            return
+
+        horizon_min = int(self._analyzer._settings()["horizon_minutes"])
+        tp_pct = float(rules.get("default_tp_pct") or 0.75)
+        sl_pct = float(rules.get("default_sl_pct") or 0.5)
+        positions = {str(p.get("id")): p for p in await self._broker.positions()}
+        now_dt = datetime.datetime.now(datetime.timezone.utc)
+
         for row in rows:
             ref = str(row["ref"])
-            try:
-                await self._broker.close_position(ref)
-            except Exception as e:
-                print(f"  pilot time-stop failed for {ref}: {e}")
-                continue
-            deal = await self._broker.closing_deal(ref)
-            now = _utc_now()
-            hold_hours = None
+            position = positions.get(ref)
+            if position is None:
+                continue  # broker-side exit — _sync_positions finalizes it
+
             try:
                 opened = datetime.datetime.fromisoformat(
                     row["opened_at"].replace("Z", "+00:00"))
-                hold_hours = round(
-                    (datetime.datetime.now(datetime.timezone.utc) - opened)
-                    .total_seconds() / 3600, 2)
             except (KeyError, ValueError):
-                pass
+                continue
+            elapsed_frac = (now_dt - opened).total_seconds() / (horizon_min * 60)
+
+            entry = float(row["entry"])
+            current = float(position.get("currentPrice") or entry)
+            direction = 1 if row["side"] == "long" else -1
+            profit_pct = (current - entry) / entry * 100 * direction
+
+            verdict = None
+            if elapsed_frac >= 1.0:
+                verdict = (f"horizon expired ({horizon_min}m) at {profit_pct:+.3f}%")
+            elif elapsed_frac >= 0.75 and profit_pct <= -(sl_pct / 2):
+                verdict = (f"time-decay cut: {elapsed_frac:.0%} of horizon gone, "
+                           f"{profit_pct:+.3f}% ≤ half the stop")
+            elif elapsed_frac >= 0.5 and profit_pct >= (tp_pct / 2):
+                verdict = (f"time-decay take: {elapsed_frac:.0%} of horizon gone, "
+                           f"{profit_pct:+.3f}% ≥ half the target")
+            if not verdict:
+                continue
+
+            try:
+                await self._broker.close_position(ref)
+            except Exception as e:
+                print(f"  pilot exit failed for {ref}: {e}")
+                continue
+            deal = await self._broker.closing_deal(ref)
+            hold_hours = round((now_dt - opened).total_seconds() / 3600, 2)
             self._supabase.update("trades", {"ref": ref}, {
                 "exit": deal.get("price"),
                 "pnl": deal.get("profit"),
-                "closed_at": now,
+                "closed_at": _utc_now(),
                 "hold_hours": hold_hours,
             })
             self._supabase.insert("decisions", {
                 "instrument": row.get("instrument", "?"),
                 "action": "close",
-                "detail": f"PILOT time-stop: {horizon}m horizon reached without "
-                          f"SL/TP, realized {deal.get('profit')}",
+                "detail": f"PILOT exit — {verdict}; realized {deal.get('profit')}",
             })
-            print(f"  PILOT time-stop closed {ref} pnl={deal.get('profit')}")
+            print(f"  PILOT exit {ref}: {verdict} → pnl={deal.get('profit')}")
 
     async def _snapshot_if_moved(self) -> None:
         info = await self._broker.account_information()
@@ -220,7 +249,7 @@ class Runner:
                     instruments = rules.get("instruments") or []
                     if self._broker is not None:
                         await self._sync_positions()
-                        await self._expire_pilot_trades()
+                        await self._manage_pilot_trades(rules)
                         await self._snapshot_if_moved()
                         await self._collect_candles(instruments)
                     # Chart-trend analysis: form opinions (~1/min), grade
