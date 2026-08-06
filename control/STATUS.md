@@ -17,6 +17,8 @@
 
 - **Stage 2 pipeline live (2026-08-06):** `src/argus/news/` polls CNBC/Yahoo/MarketWatch RSS every ~3 min, lexicon-scores headlines, logs them to `signals` (kind='news', 60-min horizon); the same grader that marks chart opinions marks news calls. Zero trading on news - it earns a trigger via its accuracy record. `news_feed_connected` chip is finally lit.
 - **Self-calibration live (2026-08-06):** argus adjusts its own trade threshold from its last 20 graded opinions (±0.05 steps, bounds 0.25–0.70, every move logged as a decision). Toggle on the Bot Brain page.
+- **Learn mode complete (2026-08-06):** three learning loops running - confidence calibration (~30 min), evidence-weight learning (hourly, now over four indicators incl. the new **structure** reading: 2h support/resistance/breakouts), and **the playbook** - every bot trade fingerprinted by its setup, closed P&L banked against it, proven-loser setups refused. Bot Brain page shows the playbook.
+- **Economic calendar live (2026-08-06):** ForexFactory weekly feed → `econ_events`; pilot stands aside ±10/5 min around high-impact US releases; dashboard lists upcoming movers. NFP trio lands 2026-08-07 12:30 UTC - first live test of the event guard.
 
 ## Next action
 
