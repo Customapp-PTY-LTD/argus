@@ -19,8 +19,30 @@ async function hydrateBrainCards() {
     const wrap = document.getElementById('agBrainCards');
     if (!wrap) return;
 
-    const states = await dataFunctions.getBrainState();
+    const [states, rules, trades] = await Promise.all([
+        dataFunctions.getBrainState(),
+        dataFunctions.getRiskSettings(),
+        dataFunctions.getTrades({ limit: 50 })
+    ]);
+    const openBot = new Set(trades
+        .filter(t => t.origin === 'bot' && !t.closedAt)
+        .map(t => t.instrument));
     const esc = dataFunctions.escapeHtml;
+
+    // The bot explains its own inaction: why is this opinion not a trade?
+    const tradeStance = (s) => {
+        if (!rules) return '';
+        if (!rules.pilotEnabled) return 'not trading: pilot is off';
+        if (rules.killSwitch) return 'not trading: kill switch engaged';
+        if (openBot.has(s.symbol)) return 'holding its position on this — one at a time';
+        const min = rules.pilotMinScore;
+        if (Math.abs(s.score) >= min) {
+            return 'conviction above the ±' + min.toFixed(2) +
+                ' trade threshold — trades at the next signal';
+        }
+        return 'no trade: conviction ' + (s.score >= 0 ? '+' : '') + s.score.toFixed(2) +
+            ' is below the ±' + min.toFixed(2) + ' trade threshold';
+    };
 
     if (!states.length) {
         wrap.innerHTML = '<div class="col-12"><div class="ag-panel"><div class="ag-empty">' +
@@ -53,6 +75,7 @@ async function hydrateBrainCards() {
                     <div class="ag-brain-track"><div class="ag-brain-fill ${dir}" style="width:${width}%"></div></div>
                     <div class="ag-brain-summary">${esc(s.summary)}</div>
                     <div class="ag-brain-indicators">${rows}</div>
+                    <div class="ag-brain-stance">${esc(tradeStance(s))}</div>
                 </div>
             </div>`;
     }).join('');

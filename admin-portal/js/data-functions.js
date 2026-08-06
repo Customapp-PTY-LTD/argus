@@ -386,6 +386,8 @@ var _dataFunctions = function () {
                         sentimentThreshold: Number(data.sentiment_threshold),
                         defaultSlPct: Number(data.default_sl_pct ?? 0.5),
                         defaultTpPct: Number(data.default_tp_pct ?? 0.75),
+                        pilotEnabled: !!data.pilot_enabled,
+                        pilotMinScore: Number(data.pilot_min_score ?? 0.5),
                         instruments: data.instruments || [],
                         tradingWindow: {
                             start: data.trading_window_start,

@@ -57,6 +57,14 @@
 .ag-brain-fill.neg { right: 50%; background: var(--ag-mark-red); }
 
 .ag-brain-summary { font-size: 0.86rem; color: var(--ag-text); margin-bottom: 0.7rem; }
+.ag-brain-stance {
+    margin-top: 0.7rem;
+    padding-top: 0.55rem;
+    border-top: 1px dashed var(--ag-border-soft);
+    font-family: var(--ag-font-mono);
+    font-size: 0.7rem;
+    color: var(--ag-text-muted);
+}
 
 .ag-brain-indicators {
     display: grid;

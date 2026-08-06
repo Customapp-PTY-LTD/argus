@@ -46,6 +46,7 @@ function renderTradeSummary(trades, status) {
 
     if (!closed.length) {
         set('agTradeWinRate', '—');
+        set('agTradeRateMeta', 'no closed trades yet');
         set('agTradeAvgHold', '—');
     } else {
         const wins = closed.filter(t => t.pnl > 0).length;
@@ -53,15 +54,21 @@ function renderTradeSummary(trades, status) {
         const avgHold = closed.reduce((sum, t) => sum + t.holdHours, 0) / closed.length;
         const currency = closed[0].currency;
 
-        // Plain counts, always — no ratios or percentages (user's call:
-        // counts don't lie on small samples and don't obscure on large ones).
+        // Success rate when winning, failure rate (red) when losing — the
+        // raw counts ride underneath so a thin sample can't mislead.
         const rateLabel = document.getElementById('agTradeRateLabel');
-        if (rateLabel) rateLabel.textContent = 'Performance · closed';
         const losses = closed.length - wins;
-        set('agTradeWinRate',
+        const winPct = Math.round((wins / closed.length) * 100);
+        if (winPct >= 50) {
+            if (rateLabel) rateLabel.textContent = 'Success rate · closed';
+            set('agTradeWinRate', winPct + '%', winPct > 50 ? 1 : 0);
+        } else {
+            if (rateLabel) rateLabel.textContent = 'Failure rate · closed';
+            set('agTradeWinRate', (100 - winPct) + '%', -1);
+        }
+        set('agTradeRateMeta',
             wins + (wins === 1 ? ' win' : ' wins') + ' · ' +
-            losses + (losses === 1 ? ' loss' : ' losses'),
-            wins > losses ? 1 : (wins < losses ? -1 : 0));
+            losses + (losses === 1 ? ' loss' : ' losses'));
         set('agTradeAvgHold', avgHold < 1
             ? Math.round(avgHold * 60) + 'm'
             : avgHold.toFixed(1) + 'h');
