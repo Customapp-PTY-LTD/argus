@@ -26,8 +26,7 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ProcessPoolExecutor
 
-from ..analysis import MIN_BARS, TrendAnalyzer, analyze_closes
-from ..broker.metaapi_client import MetaApiBroker
+from ..analysis import MIN_BARS
 from ..storage.supabase_client import SupabaseClient
 from .replay import SPREAD_ROUND_TRIP_PCT, load_candles, replay_symbol
 
@@ -60,13 +59,15 @@ def weight_grid():
     return out
 
 
-async def deep_backfill(supabase, broker, max_pages: int = 60) -> None:
+async def deep_backfill(supabase, account, max_pages: int = 60) -> None:
+    """account: MetaApi account object — history only, NO streaming
+    connection (the live runner holds the account's one streaming slot)."""
     for symbol in SYMBOLS:
         for tf in TIMEFRAMES:
             start_time, total = None, 0
             for _ in range(max_pages):
                 try:
-                    candles = await broker._account.get_historical_candles(
+                    candles = await account.get_historical_candles(
                         symbol, tf, start_time, 1000)
                 except Exception as e:
                     print(f"  {symbol} {tf}: history ended ({e})")
@@ -220,12 +221,13 @@ async def run() -> None:
     settings = config.load()
     supabase = SupabaseClient(settings["supabase"]["url"],
                               settings["supabase"]["service_role_key"])
-    broker = MetaApiBroker(settings["metaapi"]["token"],
-                           settings["metaapi"]["account_id"])
-    await broker.connect()
+    from metaapi_cloud_sdk import MetaApi
+    api = MetaApi(settings["metaapi"]["token"])
+    account = await api.metatrader_account_api.get_account(
+        settings["metaapi"]["account_id"])
 
     print("Part A: deep backfill...")
-    await deep_backfill(supabase, broker)
+    await deep_backfill(supabase, account)
 
     data = {}
     for symbol in SYMBOLS:
