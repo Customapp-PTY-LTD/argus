@@ -115,6 +115,49 @@ class Runner:
             })
             print(f"  finalized broker-side exit: {ref} pnl={deal.get('profit')}")
 
+    async def _expire_pilot_trades(self) -> None:
+        """Time-stop: a pilot trade lives as long as its signal's prediction
+        horizon. If neither SL nor TP fired by then, close it and book the
+        result — holds match convictions, no zombie positions."""
+        horizon = int(self._analyzer._settings()["horizon_minutes"])
+        cutoff = (datetime.datetime.now(datetime.timezone.utc)
+                  - datetime.timedelta(minutes=horizon)).isoformat()
+        rows = self._supabase.select(
+            "trades",
+            {"closed_at": None, "origin": "bot", "opened_at": f"lte.{cutoff}"},
+            "ref,instrument,opened_at") or []
+        for row in rows:
+            ref = str(row["ref"])
+            try:
+                await self._broker.close_position(ref)
+            except Exception as e:
+                print(f"  pilot time-stop failed for {ref}: {e}")
+                continue
+            deal = await self._broker.closing_deal(ref)
+            now = _utc_now()
+            hold_hours = None
+            try:
+                opened = datetime.datetime.fromisoformat(
+                    row["opened_at"].replace("Z", "+00:00"))
+                hold_hours = round(
+                    (datetime.datetime.now(datetime.timezone.utc) - opened)
+                    .total_seconds() / 3600, 2)
+            except (KeyError, ValueError):
+                pass
+            self._supabase.update("trades", {"ref": ref}, {
+                "exit": deal.get("price"),
+                "pnl": deal.get("profit"),
+                "closed_at": now,
+                "hold_hours": hold_hours,
+            })
+            self._supabase.insert("decisions", {
+                "instrument": row.get("instrument", "?"),
+                "action": "close",
+                "detail": f"PILOT time-stop: {horizon}m horizon reached without "
+                          f"SL/TP, realized {deal.get('profit')}",
+            })
+            print(f"  PILOT time-stop closed {ref} pnl={deal.get('profit')}")
+
     async def _snapshot_if_moved(self) -> None:
         info = await self._broker.account_information()
         equity = float(info.get("equity", 0))
@@ -177,6 +220,7 @@ class Runner:
                     instruments = rules.get("instruments") or []
                     if self._broker is not None:
                         await self._sync_positions()
+                        await self._expire_pilot_trades()
                         await self._snapshot_if_moved()
                         await self._collect_candles(instruments)
                     # Chart-trend analysis: form opinions (~1/min), grade
