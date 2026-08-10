@@ -773,3 +773,12 @@ main.ag-main {
     .ag-frieze-nav .nav-link i { font-size: 1rem; }
     .ag-frieze-state { display: none; }
 }
+
+/* Phone: the frieze nav must always be reachable — swipeable, never hidden */
+@media (max-width: 767.98px) {
+    .ag-frieze-inner { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    .ag-frieze-inner::-webkit-scrollbar { display: none; }
+    .ag-frieze-meander { display: none; }
+    .ag-frieze-nav { flex-wrap: nowrap; flex-shrink: 0; }
+    .ag-frieze-nav .nav-link { white-space: nowrap; padding: 0.65rem 0.75rem; }
+}
