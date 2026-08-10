@@ -411,6 +411,16 @@ var _dataFunctions = function () {
         },
 
         /** The header kill switch — targeted flip, nothing else touched. */
+        setRunWindow: async function (startIso, endIso) {
+            if (!this.isLive()) return { success: false, error: 'no backend' };
+            const { error } = await this.getSupabase()
+                .from('risk_settings')
+                .update({ run_start: startIso, run_end: endIso,
+                          updated_at: new Date().toISOString() })
+                .eq('id', 1);
+            return error ? { success: false, error: error.message } : { success: true };
+        },
+
         setKillSwitch: async function (engaged) {
             if (!this.isLive()) return { success: false, error: 'no backend' };
             const { error } = await this.getSupabase()
@@ -444,6 +454,8 @@ var _dataFunctions = function () {
                         pilotEnabled: !!data.pilot_enabled,
                         pilotMinScore: Number(data.pilot_min_score ?? 0.5),
                         lotMultiplier: Number(data.lot_multiplier ?? 1),
+                        runStart: data.run_start ? Date.parse(data.run_start) : null,
+                        runEnd: data.run_end ? Date.parse(data.run_end) : null,
                         instruments: data.instruments || [],
                         tradingWindow: {
                             start: data.trading_window_start,

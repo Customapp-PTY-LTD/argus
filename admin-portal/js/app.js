@@ -56,7 +56,54 @@ $(document).ready(async function () {
     };
     await refreshBeacon();
 
-    // Kill switch in the frieze: engaged = red, bot pauses within a heartbeat
+    // Run-control dropdown: schedule the watch, run indefinitely, or kill
+    const runTrigger = document.getElementById('agRunTrigger');
+    const runMenu = document.getElementById('agRunMenu');
+    if (runTrigger && runMenu) {
+        const toLocalInput = (ms) => {
+            if (!ms) return '';
+            const d = new Date(ms - new Date().getTimezoneOffset() * 60000);
+            return d.toISOString().slice(0, 16);
+        };
+        const hydrateRunMenu = async () => {
+            const rules = await dataFunctions.getRiskSettings();
+            if (!rules) return;
+            const s = document.getElementById('agRunStart');
+            const e = document.getElementById('agRunEnd');
+            if (s && document.activeElement !== s) s.value = toLocalInput(rules.runStart);
+            if (e && document.activeElement !== e) e.value = toLocalInput(rules.runEnd);
+        };
+        const toggleMenu = () => {
+            runMenu.hidden = !runMenu.hidden;
+            runTrigger.setAttribute('aria-expanded', String(!runMenu.hidden));
+            if (!runMenu.hidden) hydrateRunMenu();
+        };
+        runTrigger.addEventListener('click', toggleMenu);
+        runTrigger.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleMenu(); }
+        });
+        document.addEventListener('click', (e) => {
+            if (!runMenu.hidden && !runMenu.contains(e.target) && !runTrigger.contains(e.target)) {
+                runMenu.hidden = true;
+                runTrigger.setAttribute('aria-expanded', 'false');
+            }
+        });
+        const saveWindow = async (startVal, endVal) => {
+            const result = await dataFunctions.setRunWindow(
+                startVal ? new Date(startVal).toISOString() : null,
+                endVal ? new Date(endVal).toISOString() : null);
+            if (result.success) { await refreshBeacon(); runMenu.hidden = true; }
+            else console.error('run window save failed:', result.error);
+        };
+        const saveBtn = document.getElementById('agRunSave');
+        if (saveBtn) saveBtn.addEventListener('click', () => saveWindow(
+            document.getElementById('agRunStart').value,
+            document.getElementById('agRunEnd').value));
+        const foreverBtn = document.getElementById('agRunForever');
+        if (foreverBtn) foreverBtn.addEventListener('click', () => saveWindow(null, null));
+    }
+
+    // Kill switch in the run menu: engaged = red, bot pauses within a heartbeat
     const killBtn = document.getElementById('agKillSwitch');
     const refreshKillSwitch = async () => {
         if (!killBtn) return;

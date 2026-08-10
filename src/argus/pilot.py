@@ -142,6 +142,8 @@ async def consider(broker, supabase, rules: dict, signal: dict) -> bool:
         return False
     if rules.get("kill_switch"):
         return False
+    if rules.get("_schedule_off"):
+        return False   # outside the run window — no new trades
 
     score = float(signal["score"])
     min_score = float(rules.get("pilot_min_score") or 0.5)

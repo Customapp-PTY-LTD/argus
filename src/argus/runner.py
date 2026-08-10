@@ -83,6 +83,17 @@ class Runner:
     def _beat_status(self) -> tuple[str, dict]:
         rules = self._supabase.select_one("risk_settings", {"id": 1}) or {}
         state = "paused" if rules.get("kill_switch") else "running"
+        # Run window: outside [run_start, run_end] no NEW trades happen and
+        # the beacon reads "scheduled"; open positions are still managed.
+        if state == "running":
+            now_dt = datetime.datetime.now(datetime.timezone.utc)
+            def _ts(v):
+                return (datetime.datetime.fromisoformat(
+                    v.replace("Z", "+00:00")) if v else None)
+            start, end = _ts(rules.get("run_start")), _ts(rules.get("run_end"))
+            if (start and now_dt < start) or (end and now_dt > end):
+                state = "scheduled"
+                rules["_schedule_off"] = True
         now = _utc_now()
         self._supabase.update("bot_status", {"id": 1}, {
             "state": state,

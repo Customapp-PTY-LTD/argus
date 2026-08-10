@@ -83,8 +83,9 @@
                     </button>
                     <div class="ag-theme-menu" id="agThemeMenu" hidden role="listbox"></div>
                 </div>
-                <button class="ag-theme-toggle" id="agSignOut" type="button" title="Sign out" aria-label="Sign out">
-                    <i class="fas fa-right-from-bracket"></i>
+                <button class="ag-theme-toggle" id="agSignOut" type="button"
+                        title="Lock the watch desk" aria-label="Lock the watch desk">
+                    <i class="fas fa-lock"></i>
                 </button>
             </div>
         </div>
@@ -124,7 +125,9 @@
 
             <!-- Bot state, mirrored from dataFunctions.getBotStatus():
                  the beacon flame lights gold while the bot runs -->
-            <div class="ag-frieze-beacon" title="Bot state">
+            <div class="ag-frieze-beacon" id="agRunTrigger" role="button" tabindex="0"
+                 aria-haspopup="menu" aria-expanded="false"
+                 title="Run control — schedule the watch, run indefinitely, or kill">
                 <svg width="24" height="24" viewBox="0 0 26 26" aria-hidden="true" id="agBeaconGlyph">
                     <g fill="none" stroke="#98937f" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
                         <path class="beacon-flame" d="M13 1.4 C 14 3, 16.6 4.9, 16.6 7.6 C 16.6 9.8, 15 11.3, 13 11.3 C 11 11.3, 9.4 9.8, 9.4 7.6 C 9.4 5.9, 10.4 4.7, 11.3 3.7 C 11.6 4.7, 12.2 5.3, 12.8 5.5 C 12.1 4.1, 12.3 2.6, 13 1.4 Z"/>
@@ -137,13 +140,28 @@
                     </g>
                 </svg>
                 <span class="ag-frieze-state" id="agBotState">standby</span>
+                <i class="fas fa-caret-down ag-run-caret"></i>
             </div>
-            <!-- The kill switch lives where the eyes are: one click pauses
-                 the bot within one heartbeat; click again to resume. -->
-            <button type="button" class="ag-kill-btn" id="agKillSwitch"
-                    title="Kill switch — the bot pauses within one heartbeat">
-                <i class="fas fa-hand"></i><span>kill</span>
-            </button>
+            <!-- Run control: schedule the watch, run indefinitely, or kill.
+                 Kill still pauses within one heartbeat; open positions are
+                 always managed regardless of schedule. -->
+            <div class="ag-run-menu" id="agRunMenu" hidden role="menu">
+                <label class="ag-run-label" for="agRunStart">Start time</label>
+                <input type="datetime-local" id="agRunStart" class="form-control form-control-sm">
+                <label class="ag-run-label" for="agRunEnd">End time</label>
+                <input type="datetime-local" id="agRunEnd" class="form-control form-control-sm">
+                <button type="button" class="btn btn-primary btn-sm w-100 mt-2" id="agRunSave">Save window</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm w-100 mt-1" id="agRunForever">
+                    <i class="fas fa-infinity"></i> Start indefinitely
+                </button>
+                <hr class="my-2">
+                <button type="button" class="ag-kill-btn w-100" id="agKillSwitch"
+                        title="Kill switch — the bot pauses within one heartbeat">
+                    <i class="fas fa-hand"></i><span>kill</span>
+                </button>
+                <p class="ag-run-note">New trades only happen inside the window.
+                Open positions are always managed to their exits.</p>
+            </div>
         </div>
     </nav>
 
