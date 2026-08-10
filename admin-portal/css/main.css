@@ -782,3 +782,14 @@ main.ag-main {
     .ag-frieze-nav { flex-wrap: nowrap; flex-shrink: 0; }
     .ag-frieze-nav .nav-link { white-space: nowrap; padding: 0.65rem 0.75rem; }
 }
+
+/* Phone pass: everything reachable, nothing clipped */
+@media (max-width: 767.98px) {
+    .ag-page-title { font-size: 1.6rem; }
+    .ag-panel { overflow-x: auto; }           /* wide tables swipe in place */
+    .ag-dash-strip { flex-wrap: wrap; gap: 0.5rem; }
+    .ag-dash-strip > * { flex-shrink: 0; }
+    header .ag-kill-btn, header .ag-state-chip { display: inline-flex; }
+    .ag-brand-sub { display: none; }          /* subtitle yields space to controls */
+    .ag-frieze { position: sticky; top: 0; z-index: 1020; }
+}
