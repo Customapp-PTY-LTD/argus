@@ -816,3 +816,13 @@ main.ag-main {
     background: transparent; color: inherit; cursor: pointer; }
 .ag-run-chip:hover { background: rgba(0,0,0,0.06); }
 .flatpickr-calendar { z-index: 1050 !important; }
+
+/* Compact run menu */
+.ag-run-menu { min-width: 200px; max-width: 220px; padding: 0.6rem; }
+.ag-run-menu .form-control-sm { padding: 0.2rem 0.45rem; font-size: 0.78rem; }
+.ag-run-menu .btn-sm { padding: 0.25rem 0.5rem; font-size: 0.76rem; }
+.ag-run-menu hr { margin: 0.4rem 0; }
+.ag-run-label { font-size: 0.62rem; margin: 0.3rem 0 0.1rem; }
+.ag-run-note { font-size: 0.66rem; margin-top: 0.35rem; }
+.ag-run-chip { padding: 0.22rem 0; font-size: 0.72rem; }
+.ag-run-menu .form-check-label { font-size: 0.7rem; }
