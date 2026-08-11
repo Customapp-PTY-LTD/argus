@@ -108,6 +108,29 @@ $(document).ready(async function () {
             runTrigger.setAttribute('aria-expanded', String(!runMenu.hidden));
             if (!runMenu.hidden) hydrateRunMenu();
         };
+        // Countdown on the chip itself: how long the watch runs — or ∞, or dead
+        const remainEl = document.getElementById('agRunRemaining');
+        const updateRemaining = async () => {
+            if (!remainEl) return;
+            const rules = await dataFunctions.getRiskSettings();
+            if (!rules) return;
+            const dur = (ms) => {
+                const m = Math.max(1, Math.round(ms / 60000));
+                const h = Math.floor(m / 60);
+                return (h ? h + 'h ' : '') + (m % 60) + 'm';
+            };
+            let txt = '∞';
+            if (rules.killSwitch) txt = 'dead';
+            else if (rules.runStart && rules.runStart > Date.now()) txt = 'starts in ' + dur(rules.runStart - Date.now());
+            else if (rules.runEnd && rules.runEnd > Date.now()) txt = dur(rules.runEnd - Date.now()) + ' left';
+            else if (rules.runEnd) txt = 'ended';
+            else if (rules.sessionOnly) txt = 'US hours';
+            remainEl.textContent = '· ' + txt;
+        };
+        updateRemaining();
+        setInterval(updateRemaining, 60000);
+        runMenu.addEventListener('click', () => setTimeout(updateRemaining, 800));
+
         runTrigger.addEventListener('click', toggleMenu);
         runTrigger.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleMenu(); }

@@ -838,3 +838,6 @@ main.ag-main {
 .ag-run-current.is-indefinite { background: rgba(46,125,50,0.12); }
 
 .ag-run-menu .ag-kill-btn { margin: 0; box-sizing: border-box; }
+
+.ag-run-remaining { font-size: 0.62rem; opacity: 0.65; margin-left: 0.35rem;
+    font-family: var(--ag-font-mono); letter-spacing: 0.04em; white-space: nowrap; }
