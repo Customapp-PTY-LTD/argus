@@ -831,3 +831,8 @@ main.ag-main {
 .ag-run-menu .ag-kill-btn { display: flex; justify-content: center; align-items: center;
     gap: 0.4rem; width: 100%; padding: 0.28rem 0.5rem; font-size: 0.76rem;
     border-radius: 8px; letter-spacing: 0.05em; }
+
+.ag-run-current { font-size: 0.7rem; font-weight: 600; margin: 0 0 0.45rem;
+    padding: 0.3rem 0.45rem; border-radius: 6px;
+    background: rgba(0,0,0,0.05); }
+.ag-run-current.is-indefinite { background: rgba(46,125,50,0.12); }

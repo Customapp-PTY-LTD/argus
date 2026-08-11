@@ -83,6 +83,25 @@ $(document).ready(async function () {
             if (fpEnd) rules.runEnd ? fpEnd.setDate(new Date(rules.runEnd), false) : fpEnd.clear();
             const so = document.getElementById('agSessionOnly');
             if (so) so.checked = !!rules.sessionOnly;
+            // The schedule, stated plainly — no guessing what's active.
+            const cur = document.getElementById('agRunCurrent');
+            if (cur) {
+                const fmt = (ms) => ms ? new Date(ms).toLocaleString([], {
+                    month: 'short', day: 'numeric',
+                    hour: '2-digit', minute: '2-digit' }) : 'now';
+                const parts = [];
+                if (rules.runStart || rules.runEnd) {
+                    const ended = rules.runEnd && rules.runEnd < Date.now();
+                    parts.push('window ' + fmt(rules.runStart) + ' → ' +
+                        (rules.runEnd ? fmt(rules.runEnd) : 'open-ended') +
+                        (ended ? ' (ended)' : ''));
+                }
+                if (rules.sessionOnly) parts.push('US market hours only');
+                cur.textContent = parts.length
+                    ? 'Scheduled: ' + parts.join(' · ')
+                    : 'Running indefinitely — no schedule.';
+                cur.classList.toggle('is-indefinite', !parts.length);
+            }
         };
         const toggleMenu = () => {
             runMenu.hidden = !runMenu.hidden;
@@ -111,7 +130,12 @@ $(document).ready(async function () {
             fpStart && fpStart.selectedDates[0],
             fpEnd && fpEnd.selectedDates[0]));
         const foreverBtn = document.getElementById('agRunForever');
-        if (foreverBtn) foreverBtn.addEventListener('click', () => saveWindow(null, null));
+        if (foreverBtn) foreverBtn.addEventListener('click', async () => {
+            // Indefinite means indefinite: clears the window AND the
+            // session gate in one tap.
+            await dataFunctions.setSessionOnly(false);
+            await saveWindow(null, null);
+        });
         // Duration presets: run from right now for N hours
         runMenu.addEventListener('click', (e) => {
             const chip = e.target.closest('.ag-run-chip');
