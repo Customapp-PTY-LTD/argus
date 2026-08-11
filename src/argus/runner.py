@@ -94,6 +94,16 @@ class Runner:
             if (start and now_dt < start) or (end and now_dt > end):
                 state = "scheduled"
                 rules["_schedule_off"] = True
+            # "Only during the open": US cash session, DST-aware.
+            if state == "running" and rules.get("session_only"):
+                import zoneinfo
+                ny = now_dt.astimezone(zoneinfo.ZoneInfo("America/New_York"))
+                in_session = (ny.weekday() < 5
+                              and (ny.hour, ny.minute) >= (9, 30)
+                              and ny.hour < 16)
+                if not in_session:
+                    state = "scheduled"
+                    rules["_schedule_off"] = True
         now = _utc_now()
         self._supabase.update("bot_status", {"id": 1}, {
             "state": state,

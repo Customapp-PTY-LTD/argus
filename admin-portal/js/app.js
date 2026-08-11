@@ -60,18 +60,29 @@ $(document).ready(async function () {
     const runTrigger = document.getElementById('agRunTrigger');
     const runMenu = document.getElementById('agRunMenu');
     if (runTrigger && runMenu) {
-        const toLocalInput = (ms) => {
-            if (!ms) return '';
-            const d = new Date(ms - new Date().getTimezoneOffset() * 60000);
-            return d.toISOString().slice(0, 16);
-        };
+        // Flatpickr works in the viewer's local time; we store UTC. The
+        // timezone line makes the conversion explicit so 20:00 in Taipei
+        // is never mistaken for 20:00 in New York.
+        const fpOpts = { enableTime: true, time_24hr: true,
+                         dateFormat: 'Y-m-d H:i', minuteIncrement: 15 };
+        const fpStart = window.flatpickr
+            ? flatpickr('#agRunStart', fpOpts) : null;
+        const fpEnd = window.flatpickr
+            ? flatpickr('#agRunEnd', fpOpts) : null;
+        const tzEl = document.getElementById('agRunTz');
+        if (tzEl) {
+            const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+            const off = -new Date().getTimezoneOffset() / 60;
+            tzEl.textContent = 'Times in your timezone: ' + tz +
+                ' (UTC' + (off >= 0 ? '+' : '') + off + '). Stored universally.';
+        }
         const hydrateRunMenu = async () => {
             const rules = await dataFunctions.getRiskSettings();
             if (!rules) return;
-            const s = document.getElementById('agRunStart');
-            const e = document.getElementById('agRunEnd');
-            if (s && document.activeElement !== s) s.value = toLocalInput(rules.runStart);
-            if (e && document.activeElement !== e) e.value = toLocalInput(rules.runEnd);
+            if (fpStart) rules.runStart ? fpStart.setDate(new Date(rules.runStart), false) : fpStart.clear();
+            if (fpEnd) rules.runEnd ? fpEnd.setDate(new Date(rules.runEnd), false) : fpEnd.clear();
+            const so = document.getElementById('agSessionOnly');
+            if (so) so.checked = !!rules.sessionOnly;
         };
         const toggleMenu = () => {
             runMenu.hidden = !runMenu.hidden;
@@ -88,19 +99,32 @@ $(document).ready(async function () {
                 runTrigger.setAttribute('aria-expanded', 'false');
             }
         });
-        const saveWindow = async (startVal, endVal) => {
+        const saveWindow = async (startDate, endDate) => {
             const result = await dataFunctions.setRunWindow(
-                startVal ? new Date(startVal).toISOString() : null,
-                endVal ? new Date(endVal).toISOString() : null);
+                startDate ? startDate.toISOString() : null,
+                endDate ? endDate.toISOString() : null);
             if (result.success) { await refreshBeacon(); runMenu.hidden = true; }
             else console.error('run window save failed:', result.error);
         };
         const saveBtn = document.getElementById('agRunSave');
         if (saveBtn) saveBtn.addEventListener('click', () => saveWindow(
-            document.getElementById('agRunStart').value,
-            document.getElementById('agRunEnd').value));
+            fpStart && fpStart.selectedDates[0],
+            fpEnd && fpEnd.selectedDates[0]));
         const foreverBtn = document.getElementById('agRunForever');
         if (foreverBtn) foreverBtn.addEventListener('click', () => saveWindow(null, null));
+        // Duration presets: run from right now for N hours
+        runMenu.addEventListener('click', (e) => {
+            const chip = e.target.closest('.ag-run-chip');
+            if (!chip) return;
+            const hours = parseInt(chip.dataset.hours, 10);
+            saveWindow(new Date(), new Date(Date.now() + hours * 3600000));
+        });
+        const sessionToggle = document.getElementById('agSessionOnly');
+        if (sessionToggle) sessionToggle.addEventListener('change', async () => {
+            const result = await dataFunctions.setSessionOnly(sessionToggle.checked);
+            if (!result.success) console.error('session-only save failed:', result.error);
+            await refreshBeacon();
+        });
     }
 
     // Kill switch in the run menu: engaged = red, bot pauses within a heartbeat

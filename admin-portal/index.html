@@ -42,6 +42,7 @@
     <link href="vendor/phoenix/css/phoenix.min.css" rel="stylesheet">
     <link href="vendor/phoenix/css/theme.min.css" rel="stylesheet">
     <!-- Custom Styles -->
+    <link href="vendor/flatpickr/flatpickr.min.css?v=1.0.0" rel="stylesheet">
     <link href="css/main.css?v=1.0.0" rel="stylesheet">
 </head>
 
@@ -146,10 +147,23 @@
                  Kill still pauses within one heartbeat; open positions are
                  always managed regardless of schedule. -->
             <div class="ag-run-menu" id="agRunMenu" hidden role="menu">
+                <div class="ag-run-presets">
+                    <button type="button" class="ag-run-chip" data-hours="1">1h</button>
+                    <button type="button" class="ag-run-chip" data-hours="4">4h</button>
+                    <button type="button" class="ag-run-chip" data-hours="6">6h</button>
+                    <button type="button" class="ag-run-chip" data-hours="8">8h</button>
+                </div>
+                <div class="form-check form-switch my-1">
+                    <input class="form-check-input" type="checkbox" id="agSessionOnly">
+                    <label class="form-check-label ag-run-label mt-0" for="agSessionOnly">
+                        Only during US market open
+                    </label>
+                </div>
                 <label class="ag-run-label" for="agRunStart">Start time</label>
-                <input type="datetime-local" id="agRunStart" class="form-control form-control-sm">
+                <input type="text" id="agRunStart" class="form-control form-control-sm" placeholder="pick date &amp; time">
                 <label class="ag-run-label" for="agRunEnd">End time</label>
-                <input type="datetime-local" id="agRunEnd" class="form-control form-control-sm">
+                <input type="text" id="agRunEnd" class="form-control form-control-sm" placeholder="pick date &amp; time">
+                <p class="ag-run-note mb-0" id="agRunTz"></p>
                 <button type="button" class="btn btn-primary btn-sm w-100 mt-2" id="agRunSave">Save window</button>
                 <button type="button" class="btn btn-outline-secondary btn-sm w-100 mt-1" id="agRunForever">
                     <i class="fas fa-infinity"></i> Start indefinitely
@@ -196,6 +210,7 @@
     <script src="js/supabase-client.js?v=1.0.0"></script>
     <script src="js/themes.js?v=1.0.0"></script>
     <script src="js/data-functions.js?v=1.0.0"></script>
+    <script src="vendor/flatpickr/flatpickr.min.js?v=1.0.0"></script>
     <script src="js/app.js?v=1.0.0"></script>
 </body>
 

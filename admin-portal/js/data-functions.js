@@ -421,6 +421,16 @@ var _dataFunctions = function () {
             return error ? { success: false, error: error.message } : { success: true };
         },
 
+        setSessionOnly: async function (enabled) {
+            if (!this.isLive()) return { success: false, error: 'no backend' };
+            const { error } = await this.getSupabase()
+                .from('risk_settings')
+                .update({ session_only: enabled,
+                          updated_at: new Date().toISOString() })
+                .eq('id', 1);
+            return error ? { success: false, error: error.message } : { success: true };
+        },
+
         setKillSwitch: async function (engaged) {
             if (!this.isLive()) return { success: false, error: 'no backend' };
             const { error } = await this.getSupabase()
@@ -456,6 +466,7 @@ var _dataFunctions = function () {
                         lotMultiplier: Number(data.lot_multiplier ?? 1),
                         runStart: data.run_start ? Date.parse(data.run_start) : null,
                         runEnd: data.run_end ? Date.parse(data.run_end) : null,
+                        sessionOnly: !!data.session_only,
                         instruments: data.instruments || [],
                         tradingWindow: {
                             start: data.trading_window_start,
