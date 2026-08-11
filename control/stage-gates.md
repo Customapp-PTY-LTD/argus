@@ -55,11 +55,12 @@ Each stage has an entry gate (what must be true to start) and an exit gate (what
 - [ ] Commands work: `status`, `pause`/`resume`, `explain <trade>`, `set risk <%>`, `report`
 - [ ] Outbound notifications: trade opened/closed, daily summary, unusual news flagged
 
-## Stage 6 - Offline retraining loop
+## Stage 6 - Offline retraining loop — STAGED 2026-08-12 (first full week: w/e 2026-08-15)
 
 **Exit:**
-- [ ] Periodic review process for logged trades exists
-- [ ] Retrained logic is re-backtested before deployment - still demo only
+- [x] Periodic review process for logged trades exists - the weekly ritual (`scripts/week_ritual.sh`, launchd `za.co.customapp.argus.weekly`, Saturdays 10:00): (1) `weekly_review.py` writes the week's record honestly to control/reports/, (2) full wide sweep retrains on the entire archive, (3) refine sweep tunes exits around survivors. Ad-hoc runs via `scripts/movie.sh` anytime.
+- [x] Retrained logic is re-backtested before deployment - structurally guaranteed: every sweep ranks ONLY on walk-forward out-of-sample results and adopts nothing that lost on unseen data. Known caveat: the sim does not yet model the profit-protect/flip-cut exits (decision log 2026-08-11) - alignment queued.
+- [ ] GATE PASS awaits: one full week completed end-to-end (review + retrain + adoption) with the report reviewed by a human
 
 ## Stage 7 - Go-live decision point
 
