@@ -163,6 +163,11 @@ class Runner:
     # extend a trade while its live conviction still backs the direction.
     EXTEND_MIN_CONVICTION = 0.30   # |brain score| in trade direction to extend
     MAX_LIFETIME_FACTOR = 3.0      # hard cap: no trade outlives 3× its horizon
+    # Profit protection arms once a trade peaks past this fraction of its
+    # target. 0.40 proved too loose — a +0.38% swell (+$50 at 10×) walked
+    # away un-banked on 2026-08-11. At 0.20 (0.3% of price on a 1.5%
+    # target) real money locks in early.
+    PROTECT_TRIGGER = 0.20
 
     async def _manage_pilot_trades(self, rules: dict) -> None:
         """Time-decay exits: profit AND elapsed time decide together.
@@ -220,7 +225,7 @@ class Runner:
             # Breakeven lock (broker-side): once meaningfully in profit,
             # the stop moves to entry — a winner can no longer become a
             # loser even if the bot itself goes dark.
-            if peak >= 0.4 * tp_pct:
+            if peak >= self.PROTECT_TRIGGER * tp_pct:
                 be = round(entry * (1 + direction * 0.0002), 2)
                 cur_sl = position.get("stopLoss")
                 needs_lock = (cur_sl is None
@@ -243,7 +248,7 @@ class Runner:
             verdict = None
             # Protect rules run before the time-decay clock: profit is
             # grabbed when offered, dead theses are cut at the smaller loss.
-            if peak >= 0.4 * tp_pct and profit_pct <= peak * 0.5:
+            if peak >= self.PROTECT_TRIGGER * tp_pct and profit_pct <= peak * 0.5:
                 verdict = (f"profit protect: peaked {peak:+.3f}%, now "
                            f"{profit_pct:+.3f}% — banking it before the "
                            f"round-trip")
