@@ -766,32 +766,43 @@ main.ag-main {
 ::-webkit-scrollbar-thumb { background: var(--ag-border); border-radius: 5px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--ag-text-faint); }
 
+/* ── Phones: one coherent pass ──────────────────────────────────────
+   The NAV LIST alone scrolls sideways (never its parent — an absolute
+   dropdown inside a scrolling parent gets clipped). Labels stay, small.
+   Tables get a real min-width so they overflow and swipe instead of
+   squishing into unreadable columns. */
 @media (max-width: 767.98px) {
     main.ag-main { padding: 1rem; }
-    .ag-frieze-inner { padding: 0 0.5rem; }
-    .ag-frieze-nav .nav-link span { display: none; }  /* icons only on phones */
-    .ag-frieze-nav .nav-link i { font-size: 1rem; }
-    .ag-frieze-state { display: none; }
-}
-
-/* Phone: the frieze nav must always be reachable — swipeable, never hidden */
-@media (max-width: 767.98px) {
-    .ag-frieze-inner { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-    .ag-frieze-inner::-webkit-scrollbar { display: none; }
-    .ag-frieze-meander { display: none; }
-    .ag-frieze-nav { flex-wrap: nowrap; flex-shrink: 0; }
-    .ag-frieze-nav .nav-link { white-space: nowrap; padding: 0.65rem 0.75rem; }
-}
-
-/* Phone pass: everything reachable, nothing clipped */
-@media (max-width: 767.98px) {
     .ag-page-title { font-size: 1.6rem; }
-    .ag-panel { overflow-x: auto; }           /* wide tables swipe in place */
+    .ag-brand-sub { display: none; }
+
+    /* frieze: sticky, nav swipes, run control never clipped */
+    .ag-frieze { position: sticky; top: 0; z-index: 1020; }
+    .ag-frieze-inner { padding: 0 0.5rem; flex-wrap: nowrap; }
+    .ag-frieze-meander { display: none; }
+    .ag-frieze-nav {
+        flex-wrap: nowrap; overflow-x: auto; min-width: 0;
+        -webkit-overflow-scrolling: touch; scrollbar-width: none;
+    }
+    .ag-frieze-nav::-webkit-scrollbar { display: none; }
+    .ag-frieze-nav .nav-link {
+        white-space: nowrap; padding: 0.6rem 0.55rem; font-size: 0.72rem;
+    }
+    .ag-frieze-nav .nav-link i { font-size: 0.85rem; }
+    .ag-frieze-beacon { flex-shrink: 0; }
+    .ag-frieze-state { display: inline; font-size: 0.6rem; }
+    .ag-run-menu { position: fixed; right: 0.5rem; left: 0.5rem; top: 6.2rem;
+                   max-width: none; }
+
+    /* tables: genuinely overflow, then swipe */
+    .ag-panel, .table-responsive {
+        overflow-x: auto; -webkit-overflow-scrolling: touch;
+    }
+    .ag-panel table { min-width: 620px; }
+    .ag-panel th, .ag-panel td { white-space: nowrap; }
+
     .ag-dash-strip { flex-wrap: wrap; gap: 0.5rem; }
     .ag-dash-strip > * { flex-shrink: 0; }
-    header .ag-kill-btn, header .ag-state-chip { display: inline-flex; }
-    .ag-brand-sub { display: none; }          /* subtitle yields space to controls */
-    .ag-frieze { position: sticky; top: 0; z-index: 1020; }
 }
 
 /* Run-control dropdown — the beacon opens the watch schedule */
