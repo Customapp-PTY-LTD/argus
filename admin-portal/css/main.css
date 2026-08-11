@@ -841,3 +841,11 @@ main.ag-main {
 
 .ag-run-remaining { font-size: 0.62rem; opacity: 0.65; margin-left: 0.35rem;
     font-family: var(--ag-font-mono); letter-spacing: 0.04em; white-space: nowrap; }
+
+/* Ask page */
+.ag-ask-verdict { font-weight: 600; margin: 0.25rem 0 0.6rem; }
+.ag-ask-dl dt { font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.65; margin-top: 0.55rem; }
+.ag-ask-dl dd { margin: 0.1rem 0 0; font-size: 0.86rem; }
+.ag-ask-subhead { font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.65; margin: 0.8rem 0 0.25rem; }
+.ag-ask-trail { font-size: 0.78rem; margin: 0.2rem 0; opacity: 0.85; }
+.ag-ask-check { font-size: 0.84rem; margin: 0.45rem 0; }

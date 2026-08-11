@@ -1,0 +1,53 @@
+<section class="ag-page">
+    <header class="ag-page-header">
+        <p class="ag-page-eyebrow">ASK &middot; ΔΙΚΗ</p>
+        <h1 class="ag-page-title">Put argus on the stand.</h1>
+        <p class="ag-page-sub">Every trade has a reason; every silence has one too.
+        Interrogate either — or overrule the bot with a manual trade (it still
+        learns from yours).</p>
+    </header>
+
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <div class="ag-panel h-100">
+                <div class="ag-panel-title"><i class="fas fa-gavel"></i> Why did this trade happen?</div>
+                <select class="form-select form-select-sm mb-2" id="agAskTrade"></select>
+                <div id="agAskTradeAnswer"></div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="ag-panel h-100">
+                <div class="ag-panel-title"><i class="fas fa-magnifying-glass"></i> Why is there no trade on&hellip;</div>
+                <select class="form-select form-select-sm mb-2" id="agAskSymbol"></select>
+                <div id="agAskSymbolAnswer"></div>
+            </div>
+        </div>
+
+        <div class="col-12">
+            <div class="ag-panel">
+                <div class="ag-panel-title"><i class="fas fa-hand-point-right"></i> Manual trade — overrule the bot</div>
+                <p class="ag-brain-hint">Files through the same engine with full discipline: standard sizing,
+                broker-side stop and target, time-decay and profit protection, and the outcome is banked
+                into the playbook — <strong>argus learns from your trades exactly as it learns from its own.</strong></p>
+                <div class="row g-2 align-items-end">
+                    <div class="col-sm-4">
+                        <label class="form-label" for="agManualSymbol">Instrument</label>
+                        <select class="form-select form-select-sm" id="agManualSymbol"></select>
+                    </div>
+                    <div class="col-sm-4">
+                        <label class="form-label" for="agManualSide">Direction</label>
+                        <select class="form-select form-select-sm" id="agManualSide">
+                            <option value="long">Long — betting it rises</option>
+                            <option value="short">Short — betting it falls</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-4">
+                        <button type="button" class="btn btn-primary btn-sm w-100" id="agManualGo">Place trade</button>
+                    </div>
+                </div>
+                <p class="ag-brain-hint mt-2 mb-0" id="agManualNote"></p>
+            </div>
+        </div>
+    </div>
+</section>

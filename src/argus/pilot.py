@@ -133,6 +133,10 @@ async def execute_override(broker, supabase, rules: dict, instrument: str,
                   else f"; bot conviction was {brain_score:+.2f}")
     reason = (f"OVERRIDE: human overruled the threshold and traded the "
               f"{side} lean{score_note}")
+    # Manual trades teach the playbook too: fingerprint the setup the human
+    # chose to trade in, so its outcome banks against the same record.
+    brain = supabase.select_one("brain_state", {"symbol": instrument}) or {}
+    key, _desc = setup_key(side, brain.get("indicators") or {})
     supabase.insert("decisions", {
         "instrument": instrument,
         "action": "open-long" if side == "long" else "open-short",
@@ -150,6 +154,7 @@ async def execute_override(broker, supabase, rules: dict, instrument: str,
         "opened_at": _utc_now(),
         "reason": reason,
         "origin": "bot",   # argus executes it; time-decay lifecycle applies
+        "setup_key": key,  # ...and the playbook learns from the human's call
     })
     print(f"  OVERRIDE opened {side} {lots} {instrument} @ {entry}")
     return ("done", f"opened {side} {lots} {instrument} @ {entry} (position {position_id})")

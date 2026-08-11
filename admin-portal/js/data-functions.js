@@ -306,6 +306,9 @@ var _dataFunctions = function () {
                     exit: r.exit == null ? null : Number(r.exit),
                     pnl: Number(r.pnl || 0), currency: r.currency || 'USD',
                     holdHours: Number(r.hold_hours || 0), reason: r.reason,
+                    sl: r.sl == null ? null : Number(r.sl),
+                    tp: r.tp == null ? null : Number(r.tp),
+                    setupKey: r.setup_key || null,
                     isTest: !!r.is_test,
                     origin: r.origin || (r.is_test ? 'test' : 'manual')
                 }));
