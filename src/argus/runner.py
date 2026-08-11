@@ -380,6 +380,24 @@ class Runner:
                         "instrument": command["instrument"], "action": "close",
                         "detail": (f"HUMAN CLOSE: position {ref} closed from the "
                                    f"portal; realized {deal.get('profit')}")})
+                    # The lesson: a human close is a prediction ("this trade's
+                    # future is bad") — log it as a gradeable signal so
+                    # reality marks the human's call like any other.
+                    trade_row = self._supabase.select_one(
+                        "trades", {"ref": ref}, "side,instrument") or {}
+                    was_long = trade_row.get("side") == "long"
+                    horizon = int(self._analyzer._settings()["horizon_minutes"])
+                    self._supabase.insert("signals", {
+                        "source": "human",
+                        "kind": "human_exit",
+                        "headline": (f"human closed the {trade_row.get('side')} "
+                                     f"{command['instrument']} — implicit call: "
+                                     f"price goes {'down' if was_long else 'up'} "
+                                     f"from here"),
+                        "instruments": [command["instrument"]],
+                        "score": -0.5 if was_long else 0.5,
+                        "horizon_minutes": horizon,
+                    })
                     status, result = "done", f"closed {ref} at {deal.get('profit')}"
                 elif command["kind"] == "open_override":
                     brain = self._supabase.select_one(

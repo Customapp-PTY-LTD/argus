@@ -407,7 +407,7 @@ class TrendAnalyzer:
         deadline = _utc_now() - datetime.timedelta(minutes=1)
         due = self._supabase.select(
             "signals",
-            {"kind": "in.(technical,news)", "outcome_at": None,
+            {"kind": "in.(technical,news,human_exit)", "outcome_at": None,
              "at": f"lte.{deadline.isoformat()}"},
             "id,at,score,instruments,horizon_minutes", order="at.asc", limit=batch) or []
 

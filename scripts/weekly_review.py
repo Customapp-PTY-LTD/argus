@@ -72,6 +72,8 @@ lines = [
     + (f" ({t_acc[0]/t_acc[1]:.0%})" if t_acc[1] else ""),
     f"- News headlines: {n_acc[0]}/{n_acc[1]}"
     + (f" ({n_acc[0]/n_acc[1]:.0%})" if n_acc[1] else ""),
+    (lambda h: f"- Human exit calls: {h[0]}/{h[1]}"
+     + (f" ({h[0]/h[1]:.0%})" if h[1] else " (none this week)"))(acc("human_exit")),
     "",
     "## What argus changed about itself",
 ]
