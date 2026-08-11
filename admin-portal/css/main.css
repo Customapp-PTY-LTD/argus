@@ -826,3 +826,8 @@ main.ag-main {
 .ag-run-note { font-size: 0.66rem; margin-top: 0.35rem; }
 .ag-run-chip { padding: 0.22rem 0; font-size: 0.72rem; }
 .ag-run-menu .form-check-label { font-size: 0.7rem; }
+
+/* Kill button inside the run menu: match the other menu buttons */
+.ag-run-menu .ag-kill-btn { display: flex; justify-content: center; align-items: center;
+    gap: 0.4rem; width: 100%; padding: 0.28rem 0.5rem; font-size: 0.76rem;
+    border-radius: 8px; letter-spacing: 0.05em; }
