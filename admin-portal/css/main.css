@@ -849,3 +849,7 @@ main.ag-main {
 .ag-ask-subhead { font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.65; margin: 0.8rem 0 0.25rem; }
 .ag-ask-trail { font-size: 0.78rem; margin: 0.2rem 0; opacity: 0.85; }
 .ag-ask-check { font-size: 0.84rem; margin: 0.45rem 0; }
+
+/* P&L reads as money: green gains, red losses — no squinting */
+.ag-table td.ag-pos { color: var(--ag-long) !important; font-weight: 700; }
+.ag-table td.ag-neg { color: var(--ag-short) !important; font-weight: 700; }

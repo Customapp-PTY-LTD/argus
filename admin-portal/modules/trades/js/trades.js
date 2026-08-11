@@ -104,7 +104,7 @@ function renderTradesTable(trades) {
     const esc = dataFunctions.escapeHtml;
 
     if (!trades.length) {
-        body.innerHTML = '<tr><td colspan="10"><div class="ag-empty"><i class="fas fa-right-left"></i>The record is empty — argus has not traded yet.</div></td></tr>';
+        body.innerHTML = '<tr><td colspan="9"><div class="ag-empty"><i class="fas fa-right-left"></i>The record is empty — argus has not traded yet.</div></td></tr>';
         return;
     }
 
@@ -113,15 +113,11 @@ function renderTradesTable(trades) {
             ? '<span class="ag-chip ag-chip-long">long</span>'
             : '<span class="ag-chip ag-chip-short">short</span>';
         const pnlClass = t.pnl >= 0 ? 'ag-pos' : 'ag-neg';
-        const originChip = t.origin === 'bot'
-            ? '<span class="ag-chip ag-chip-info" title="argus traded this on its own signal">signal</span> '
-            : (t.origin === 'test'
-                ? '<span class="ag-chip ag-chip-flat" title="plumbing test — excluded from all statistics">test</span> '
-                : '');
-        const statusCell = originChip + (t.origin === 'test' ? ''
+        const statusCell = t.origin === 'test'
+            ? '<span class="ag-chip ag-chip-flat" title="plumbing test — excluded from all statistics">test</span>'
             : (t.closedAt
                 ? '<span class="ag-chip ag-chip-flat">closed</span>'
-                : '<span class="ag-chip ag-chip-amber">open</span>'));
+                : '<span class="ag-chip ag-chip-amber">open</span>');
         const openedCell = t.openedAt
             ? `<span title="${esc(dataFunctions.formatTimeAgo(t.openedAt))}">${esc(dataFunctions.formatClock(t.openedAt))}</span>`
             : '—';
@@ -134,7 +130,6 @@ function renderTradesTable(trades) {
                 <td class="ag-trade-when">${statusCell}</td>
                 <td class="ag-trade-when">${openedCell}</td>
                 <td class="ag-trade-when">${closedCell}</td>
-                <td class="ag-trade-mono">${esc(t.id)}</td>
                 <td class="ag-trade-mono">${esc(t.instrument)}</td>
                 <td>${sideChip}</td>
                 <td class="ag-trade-mono text-end">${t.lots.toFixed(2)}</td>
@@ -143,7 +138,7 @@ function renderTradesTable(trades) {
                 <td class="ag-trade-mono text-end ${pnlClass}" ${t.closedAt ? '' : 'title="floating — refreshed live"'}>${esc(dataFunctions.formatSignedMoney(t.pnl, t.currency))}${t.closedAt ? '' : ' ~'}</td>
             </tr>
             <tr class="ag-trade-reason-row" data-reason-for="${esc(t.id)}" hidden>
-                <td colspan="10">
+                <td colspan="9">
                     <div class="ag-trade-reason">
                         <i class="fas fa-feather"></i>
                         <span class="label">why</span>
