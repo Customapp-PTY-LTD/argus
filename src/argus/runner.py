@@ -306,6 +306,45 @@ class Runner:
             self._pilot_extensions.pop(ref, None)
             print(f"  PILOT exit {ref}: {verdict} → pnl={deal.get('profit')}")
 
+    async def _try_pilot(self, rules: dict, signal_dict: dict) -> None:
+        """Pilot attempt with the failure LOGGED — a broker rejection must
+        be visible in the portal, not buried in a terminal log."""
+        symbol = signal_dict.get("symbol", "?")
+        try:
+            await pilot.consider(self._broker, self._supabase, rules, signal_dict)
+        except Exception as e:
+            print(f"  pilot error ({symbol}): {e}")
+            try:
+                self._supabase.insert("decisions", {
+                    "instrument": symbol,
+                    "action": "skip",
+                    "detail": (f"PILOT attempt failed at the broker: "
+                               f"{str(e)[:220]} — will retry while "
+                               f"conviction holds"),
+                })
+            except SupabaseError:
+                pass
+
+    async def _standing_conviction_pass(self, rules: dict) -> None:
+        min_score = float(rules.get("pilot_min_score") or 0.5)
+        open_rows = self._supabase.select(
+            "trades", {"closed_at": None, "origin": "bot"}, "instrument") or []
+        held = {r["instrument"] for r in open_rows}
+        brains = self._supabase.select(
+            "brain_state", columns="symbol,score,summary,indicators") or []
+        for b in brains:
+            symbol, score = b["symbol"], float(b["score"])
+            if symbol in held or abs(score) < min_score:
+                continue
+            if symbol not in (rules.get("instruments") or [symbol]):
+                continue
+            print(f"  standing conviction {symbol}: {score:+.2f} — re-considering")
+            await self._try_pilot(rules, {
+                "id": None, "symbol": symbol, "score": score,
+                "summary": b.get("summary") or "standing conviction",
+                "indicators": b.get("indicators") or {},
+            })
+
     async def _process_commands(self, rules: dict) -> None:
         """Portal-filed orders (the command queue): execute and answer."""
         rows = self._supabase.select(
@@ -478,11 +517,14 @@ class Runner:
                         for symbol in instruments:
                             emitted = self._analyzer.maybe_emit(symbol)
                             if emitted and self._broker is not None:
-                                try:
-                                    await pilot.consider(
-                                        self._broker, self._supabase, rules, emitted)
-                                except Exception as e:
-                                    print(f"  pilot error ({symbol}): {e}")
+                                await self._try_pilot(rules, emitted)
+                    # Standing-conviction retry: a failed attempt (broker
+                    # closed, timeout) must not wait out the signal cooldown
+                    # while conviction stays above the bar. Every 15 min,
+                    # any unpositioned symbol still over threshold gets
+                    # re-considered from the live brain state.
+                    if self._broker is not None and self._due("standing", 900):
+                        await self._standing_conviction_pass(rules)
                     # Stage 2: news ingestion every ~3 minutes. Log + grade
                     # only — news earns a trading trigger via its record.
                     if self._due("news", 180):
