@@ -104,7 +104,7 @@ function renderTradesTable(trades) {
     const esc = dataFunctions.escapeHtml;
 
     if (!trades.length) {
-        body.innerHTML = '<tr><td colspan="9"><div class="ag-empty"><i class="fas fa-right-left"></i>The record is empty — argus has not traded yet.</div></td></tr>';
+        body.innerHTML = '<tr><td colspan="10"><div class="ag-empty"><i class="fas fa-right-left"></i>The record is empty — argus has not traded yet.</div></td></tr>';
         return;
     }
 
@@ -124,12 +124,22 @@ function renderTradesTable(trades) {
         const closedCell = t.closedAt
             ? `<span title="${esc(dataFunctions.formatTimeAgo(t.closedAt))}">${esc(dataFunctions.formatClock(t.closedAt))}</span>`
             : '—';
+        // How long the trade lived — closed trades use the recorded hold,
+        // open ones tick live against now.
+        const heldHours = t.closedAt
+            ? t.holdHours
+            : (t.openedAt ? (Date.now() - t.openedAt) / 3600e3 : null);
+        const heldCell = heldHours == null ? '—'
+            : heldHours < 1 ? Math.round(heldHours * 60) + 'm'
+            : heldHours < 24 ? heldHours.toFixed(1) + 'h'
+            : Math.floor(heldHours / 24) + 'd ' + Math.round(heldHours % 24) + 'h';
 
         return `
             <tr data-trade="${esc(t.id)}">
                 <td class="ag-trade-when">${statusCell}</td>
                 <td class="ag-trade-when">${openedCell}</td>
                 <td class="ag-trade-when">${closedCell}</td>
+                <td class="ag-trade-mono text-end"${t.closedAt ? '' : ' title="still open — ticking"'}>${heldCell}${t.closedAt ? '' : ' ~'}</td>
                 <td class="ag-trade-mono">${esc(t.instrument)}</td>
                 <td>${sideChip}</td>
                 <td class="ag-trade-mono text-end">${t.lots.toFixed(2)}</td>
@@ -138,7 +148,7 @@ function renderTradesTable(trades) {
                 <td class="ag-trade-mono text-end ${pnlClass}" ${t.closedAt ? '' : 'title="floating — refreshed live"'}>${esc(dataFunctions.formatSignedMoney(t.pnl, t.currency))}${t.closedAt ? '' : ' ~'}</td>
             </tr>
             <tr class="ag-trade-reason-row" data-reason-for="${esc(t.id)}" hidden>
-                <td colspan="9">
+                <td colspan="10">
                     <div class="ag-trade-reason">
                         <i class="fas fa-feather"></i>
                         <span class="label">why</span>
