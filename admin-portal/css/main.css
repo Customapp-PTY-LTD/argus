@@ -836,3 +836,5 @@ main.ag-main {
     padding: 0.3rem 0.45rem; border-radius: 6px;
     background: rgba(0,0,0,0.05); }
 .ag-run-current.is-indefinite { background: rgba(46,125,50,0.12); }
+
+.ag-run-menu .ag-kill-btn { margin: 0; box-sizing: border-box; }
