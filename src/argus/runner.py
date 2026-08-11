@@ -315,13 +315,10 @@ class Runner:
         except Exception as e:
             print(f"  pilot error ({symbol}): {e}")
             try:
-                self._supabase.insert("decisions", {
-                    "instrument": symbol,
-                    "action": "skip",
-                    "detail": (f"PILOT attempt failed at the broker: "
-                               f"{str(e)[:220]} — will retry while "
-                               f"conviction holds"),
-                })
+                pilot.log_skip_once(
+                    self._supabase, symbol,
+                    (f"PILOT attempt failed at the broker: {str(e)[:220]} "
+                     f"— will retry while conviction holds"))
             except SupabaseError:
                 pass
 

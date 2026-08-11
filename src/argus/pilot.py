@@ -26,6 +26,26 @@ def _utc_now() -> str:
     return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
+def log_skip_once(supabase, instrument: str, detail: str, signal_id=None,
+                  window_minutes: int = 120) -> None:
+    """The standing-conviction retry re-attempts every 15 minutes; an
+    unchanged verdict shouldn't flood the feed. One row per distinct
+    verdict per window."""
+    since = (datetime.datetime.now(datetime.timezone.utc)
+             - datetime.timedelta(minutes=window_minutes)).isoformat()
+    recent = supabase.select(
+        "decisions",
+        {"instrument": instrument, "action": "skip",
+         "detail": f"eq.{detail}", "at": f"gte.{since}"},
+        "id", limit=1) or []
+    if recent:
+        return
+    row = {"instrument": instrument, "action": "skip", "detail": detail}
+    if signal_id:
+        row["signal_id"] = signal_id
+    supabase.insert("decisions", row)
+
+
 def sized_lots(spec: dict, rules: dict) -> float:
     """Broker minimum volume scaled by the exposure multiplier
     (risk_settings.lot_multiplier), snapped to the volume step."""
@@ -193,17 +213,14 @@ async def consider(broker, supabase, rules: dict, signal: dict) -> bool:
     key, setup_desc = setup_key(side, signal.get("indicators") or {})
     verdict = playbook_verdict(supabase, key)
     if verdict and verdict["refuse"]:
-        supabase.insert("decisions", {
-            "instrument": symbol,
-            "action": "skip",
-            "detail": (f"PLAYBOOK refused '{setup_desc}': this setup is "
+        log_skip_once(supabase, symbol,
+                      (f"PLAYBOOK refused '{setup_desc}': this setup is "
                        f"{verdict['wins']}W/{verdict['trades'] - verdict['wins']}L "
                        f"for {verdict['total_pnl']:+.2f}"
                        f"{'%' if verdict['basis'] == 'backtest' else ''} "
                        f"on the {verdict['basis']} record — argus has "
                        f"learned not to take it"),
-            "signal_id": signal.get("id"),
-        })
+                      signal_id=signal.get("id"))
         print(f"  PLAYBOOK refused {side} {symbol}: {key} "
               f"{verdict['wins']}/{verdict['trades']} pnl {verdict['total_pnl']:+.2f}")
         return False
