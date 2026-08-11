@@ -351,11 +351,37 @@ class Runner:
         """Portal-filed orders (the command queue): execute and answer."""
         rows = self._supabase.select(
             "commands", {"status": "pending"},
-            "id,kind,instrument,side", order="at.asc", limit=5) or []
+            "id,kind,instrument,side,payload", order="at.asc", limit=5) or []
         for command in rows:
             status, result = "rejected", f"unknown command kind {command.get('kind')}"
+            payload = command.get("payload") or {}
             try:
-                if command["kind"] == "open_override":
+                if command["kind"] == "modify_position":
+                    ref = str(payload.get("ref"))
+                    await self._broker.modify_position(
+                        ref,
+                        stop_loss=payload.get("sl"),
+                        take_profit=payload.get("tp"))
+                    self._supabase.update("trades", {"ref": ref}, {
+                        "sl": payload.get("sl"), "tp": payload.get("tp")})
+                    self._supabase.insert("decisions", {
+                        "instrument": command["instrument"], "action": "hold",
+                        "detail": (f"HUMAN RETUNE: position {ref} exits moved to "
+                                   f"SL {payload.get('sl')} / TP {payload.get('tp')}")})
+                    status, result = "done", f"exits updated on {ref}"
+                elif command["kind"] == "close_position":
+                    ref = str(payload.get("ref"))
+                    await self._broker.close_position(ref)
+                    deal = await self._broker.closing_deal(ref)
+                    self._supabase.update("trades", {"ref": ref}, {
+                        "exit": deal.get("price"), "pnl": deal.get("profit"),
+                        "closed_at": _utc_now()})
+                    self._supabase.insert("decisions", {
+                        "instrument": command["instrument"], "action": "close",
+                        "detail": (f"HUMAN CLOSE: position {ref} closed from the "
+                                   f"portal; realized {deal.get('profit')}")})
+                    status, result = "done", f"closed {ref} at {deal.get('profit')}"
+                elif command["kind"] == "open_override":
                     brain = self._supabase.select_one(
                         "brain_state", {"symbol": command["instrument"]}, "score")
                     score = float(brain["score"]) if brain else None

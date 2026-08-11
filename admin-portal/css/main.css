@@ -864,3 +864,25 @@ main.ag-main {
 /* P&L reads as money: green gains, red losses — no squinting */
 .ag-table td.ag-pos { color: var(--ag-long) !important; font-weight: 700; }
 .ag-table td.ag-neg { color: var(--ag-short) !important; font-weight: 700; }
+
+/* Trade inspector offcanvas */
+.ag-offcanvas { position: fixed; top: 0; right: -360px; width: 340px; max-width: 92vw;
+    height: 100dvh; z-index: 1060; padding: 1rem; overflow-y: auto;
+    background: var(--ag-panel-bg, #fff); border-left: 1px solid var(--ag-border, rgba(0,0,0,0.15));
+    box-shadow: -12px 0 32px rgba(0,0,0,0.18); transition: right 0.25s ease; }
+.ag-offcanvas-backdrop { position: fixed; inset: 0; z-index: 1055; background: rgba(0,0,0,0.35);
+    opacity: 0; pointer-events: none; transition: opacity 0.25s ease; }
+body.ag-offcanvas-open .ag-offcanvas { right: 0; }
+body.ag-offcanvas-open .ag-offcanvas-backdrop { opacity: 1; pointer-events: auto; }
+.ag-offcanvas-head { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.6rem; }
+.ag-offcanvas-close { margin-left: auto; border: 0; background: none; font-size: 1.5rem; line-height: 1; cursor: pointer; color: inherit; }
+.ag-oc-label { font-size: 0.65rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.65; margin: 0.6rem 0 0.2rem; }
+.ag-oc-reason { font-size: 0.85rem; }
+.ag-oc-meta { font-size: 0.75rem; opacity: 0.7; }
+.ag-oc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.ag-oc-grid label { font-size: 0.7rem; }
+.ag-oc-grid input { width: 100%; }
+.ag-oc-note { font-size: 0.7rem; opacity: 0.65; margin-top: 0.6rem; }
+.ag-pos-clickable { cursor: pointer; }
+.ag-pos-clickable:hover { background: rgba(0,0,0,0.04); }
+.ag-offcanvas .ag-kill-btn { display: flex; justify-content: center; margin: 0; box-sizing: border-box; }

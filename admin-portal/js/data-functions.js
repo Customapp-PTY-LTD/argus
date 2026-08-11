@@ -237,7 +237,11 @@ var _dataFunctions = function () {
                     id: r.ref, instrument: r.instrument, side: r.side,
                     lots: Number(r.lots), entry: Number(r.entry),
                     current: null, pnl: Number(r.pnl || 0), currency: r.currency || 'USD',
-                    openedAt: Date.parse(r.opened_at), reason: r.reason
+                    openedAt: Date.parse(r.opened_at), reason: r.reason,
+                    sl: r.sl == null ? null : Number(r.sl),
+                    tp: r.tp == null ? null : Number(r.tp),
+                    note: r.note || '',
+                    peakPct: Number(r.peak_pct || 0)
                 }));
             }
             const res = await serve(MOCK.openPositions);
@@ -421,6 +425,29 @@ var _dataFunctions = function () {
                 .update({ run_start: startIso, run_end: endIso,
                           updated_at: new Date().toISOString() })
                 .eq('id', 1);
+            return error ? { success: false, error: error.message } : { success: true };
+        },
+
+        requestModifyPosition: async function (instrument, ref, sl, tp) {
+            if (!this.isLive()) return { success: false, error: 'no backend' };
+            const { error } = await this.getSupabase().from('commands').insert({
+                kind: 'modify_position', instrument: instrument,
+                payload: { ref: ref, sl: sl, tp: tp } });
+            return error ? { success: false, error: error.message } : { success: true };
+        },
+
+        requestClosePosition: async function (instrument, ref) {
+            if (!this.isLive()) return { success: false, error: 'no backend' };
+            const { error } = await this.getSupabase().from('commands').insert({
+                kind: 'close_position', instrument: instrument,
+                payload: { ref: ref } });
+            return error ? { success: false, error: error.message } : { success: true };
+        },
+
+        saveTradeNote: async function (ref, note) {
+            if (!this.isLive()) return { success: false, error: 'no backend' };
+            const { error } = await this.getSupabase().from('trades')
+                .update({ note: note }).eq('ref', ref);
             return error ? { success: false, error: error.message } : { success: true };
         },
 

@@ -461,19 +461,94 @@ async function hydrateDashPositions() {
         return;
     }
 
-    listEl.innerHTML = positions.map(p => {
+    listEl.innerHTML = positions.map((p, i) => {
         const sideChip = p.side === 'long'
             ? '<span class="ag-chip ag-chip-long">long</span>'
             : '<span class="ag-chip ag-chip-short">short</span>';
         const pnlClass = p.pnl >= 0 ? 'ag-pos' : 'ag-neg';
         return `
-            <div class="ag-pos-row" title="${esc(p.reason)}">
+            <div class="ag-pos-row ag-pos-clickable" data-pos="${i}" title="click to inspect, retune or close">
                 <span class="ag-pos-instrument">${esc(p.instrument)}</span>
                 ${sideChip}
                 <span class="ag-pos-detail">${p.lots.toFixed(2)} lots @ ${p.entry} · ${esc(dataFunctions.formatClock(p.openedAt))}</span>
                 <span class="ag-pos-pnl ${pnlClass}">${esc(dataFunctions.formatSignedMoney(p.pnl, p.currency))}</span>
             </div>`;
     }).join('');
+
+    if (!listEl.dataset.inspectWired) {
+        listEl.dataset.inspectWired = '1';
+        listEl.addEventListener('click', (e) => {
+            const row = e.target.closest('.ag-pos-clickable');
+            if (row) openTradeInspector(positions[Number(row.dataset.pos)]);
+        });
+    } else {
+        listEl._positions = positions;
+    }
+    listEl._positions = positions;
+}
+
+// ── Trade inspector: offcanvas — reasoning, retune exits, note, close ──
+function openTradeInspector(p) {
+    if (!p) return;
+    const esc = dataFunctions.escapeHtml;
+    let oc = document.getElementById('agTradeOffcanvas');
+    if (!oc) {
+        oc = document.createElement('div');
+        oc.id = 'agTradeOffcanvas';
+        oc.className = 'ag-offcanvas';
+        document.body.appendChild(oc);
+        const backdrop = document.createElement('div');
+        backdrop.id = 'agOffcanvasBackdrop';
+        backdrop.className = 'ag-offcanvas-backdrop';
+        backdrop.addEventListener('click', closeTradeInspector);
+        document.body.appendChild(backdrop);
+    }
+    oc.innerHTML = `
+        <div class="ag-offcanvas-head">
+            <strong>${esc(p.instrument)} ${esc(p.side)}</strong>
+            <span class="${p.pnl >= 0 ? 'ag-pos' : 'ag-neg'}">${esc(dataFunctions.formatSignedMoney(p.pnl, p.currency))}</span>
+            <button type="button" class="ag-offcanvas-close" aria-label="Close panel">&times;</button>
+        </div>
+        <p class="ag-oc-label">Argus's reasoning</p>
+        <p class="ag-oc-reason">${esc(p.reason || '—')}</p>
+        <p class="ag-oc-meta">${p.lots.toFixed(2)} lots @ ${p.entry} · opened ${esc(dataFunctions.formatClock(p.openedAt))}
+           · peak ${(p.peakPct >= 0 ? '+' : '')}${p.peakPct.toFixed(2)}%</p>
+        <p class="ag-oc-label">Exits — edit and apply</p>
+        <div class="ag-oc-grid">
+            <label>Stop loss <input type="number" step="0.1" id="agOcSl" value="${p.sl ?? ''}"></label>
+            <label>Take profit <input type="number" step="0.1" id="agOcTp" value="${p.tp ?? ''}"></label>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm w-100 mt-2" id="agOcApply">Apply new exits</button>
+        <p class="ag-oc-label mt-3">Your note on this trade</p>
+        <textarea id="agOcNote" class="form-control form-control-sm" rows="2"
+                  placeholder="what you see that argus might not">${esc(p.note || '')}</textarea>
+        <button type="button" class="btn btn-outline-secondary btn-sm w-100 mt-1" id="agOcSaveNote">Save note</button>
+        <hr>
+        <button type="button" class="ag-kill-btn w-100" id="agOcClose">
+            <i class="fas fa-hand"></i><span>close this position now</span>
+        </button>
+        <p class="ag-oc-note" id="agOcStatus">Changes go through the command queue — argus applies them within ~20s and logs a decision.</p>`;
+    oc.querySelector('.ag-offcanvas-close').addEventListener('click', closeTradeInspector);
+    const say = (t) => { const s = document.getElementById('agOcStatus'); if (s) s.textContent = t; };
+    document.getElementById('agOcApply').addEventListener('click', async () => {
+        const sl = parseFloat(document.getElementById('agOcSl').value) || null;
+        const tp = parseFloat(document.getElementById('agOcTp').value) || null;
+        const r = await dataFunctions.requestModifyPosition(p.instrument, p.id, sl, tp);
+        say(r.success ? 'Filed — new exits land at the broker within ~20s.' : 'Failed: ' + r.error);
+    });
+    document.getElementById('agOcSaveNote').addEventListener('click', async () => {
+        const r = await dataFunctions.saveTradeNote(p.id, document.getElementById('agOcNote').value);
+        say(r.success ? 'Note saved onto the trade.' : 'Failed: ' + r.error);
+    });
+    document.getElementById('agOcClose').addEventListener('click', async () => {
+        const r = await dataFunctions.requestClosePosition(p.instrument, p.id);
+        say(r.success ? 'Close filed — argus executes within ~20s and logs the realized P&L.' : 'Failed: ' + r.error);
+    });
+    requestAnimationFrame(() => document.body.classList.add('ag-offcanvas-open'));
+}
+
+function closeTradeInspector() {
+    document.body.classList.remove('ag-offcanvas-open');
 }
 
 async function hydrateDashDecisions() {
