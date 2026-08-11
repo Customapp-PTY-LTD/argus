@@ -169,7 +169,7 @@ class Runner:
         rows = self._supabase.select(
             "trades",
             {"closed_at": None, "origin": "bot"},
-            "ref,instrument,side,entry,opened_at") or []
+            "ref,instrument,side,entry,opened_at,peak_pct") or []
         if not rows:
             return
 
@@ -198,14 +198,54 @@ class Runner:
             current = float(position.get("currentPrice") or entry)
             direction = 1 if row["side"] == "long" else -1
             profit_pct = (current - entry) / entry * 100 * direction
+            conviction = brain_scores.get(row["instrument"])
+            direction_score = (conviction or 0) * direction
+
+            # Peak tracking: remember the best this trade has been.
+            peak = max(float(row.get("peak_pct") or 0), profit_pct)
+            if peak > float(row.get("peak_pct") or 0) + 0.005:
+                self._supabase.update("trades", {"ref": ref},
+                                      {"peak_pct": round(peak, 4)})
+
+            # Breakeven lock (broker-side): once meaningfully in profit,
+            # the stop moves to entry — a winner can no longer become a
+            # loser even if the bot itself goes dark.
+            if peak >= 0.4 * tp_pct:
+                be = round(entry * (1 + direction * 0.0002), 2)
+                cur_sl = position.get("stopLoss")
+                needs_lock = (cur_sl is None
+                              or (direction == 1 and float(cur_sl) < be)
+                              or (direction == -1 and float(cur_sl) > be))
+                if needs_lock:
+                    try:
+                        await self._broker.modify_position(ref, stop_loss=be)
+                        self._supabase.insert("decisions", {
+                            "instrument": row.get("instrument", "?"),
+                            "action": "hold",
+                            "detail": (f"PROFIT LOCK: peaked {peak:+.3f}% — "
+                                       f"stop moved to breakeven; this winner "
+                                       f"can no longer become a loser"),
+                        })
+                        print(f"  PROFIT LOCK {ref}: SL → breakeven ({be})")
+                    except Exception as e:
+                        print(f"  profit lock failed for {ref}: {e}")
 
             verdict = None
-            if elapsed_frac >= self.MAX_LIFETIME_FACTOR:
+            # Protect rules run before the time-decay clock: profit is
+            # grabbed when offered, dead theses are cut at the smaller loss.
+            if peak >= 0.4 * tp_pct and profit_pct <= peak * 0.5:
+                verdict = (f"profit protect: peaked {peak:+.3f}%, now "
+                           f"{profit_pct:+.3f}% — banking it before the "
+                           f"round-trip")
+            elif (profit_pct < 0 and conviction is not None
+                  and direction_score <= -self.EXTEND_MIN_CONVICTION):
+                verdict = (f"flip cut: {profit_pct:+.3f}% and conviction "
+                           f"flipped to {direction_score:+.2f} against the "
+                           f"trade — accepting the smaller loss now")
+            elif elapsed_frac >= self.MAX_LIFETIME_FACTOR:
                 verdict = (f"lifetime cap ({self.MAX_LIFETIME_FACTOR:.0f}× horizon) "
                            f"reached at {profit_pct:+.3f}%")
             elif elapsed_frac >= 1.0:
-                conviction = brain_scores.get(row["instrument"])
-                direction_score = (conviction or 0) * direction
                 if conviction is not None and direction_score >= self.EXTEND_MIN_CONVICTION:
                     # The estimate is overruled: belief holds, trade lives on.
                     multiple = int(elapsed_frac)

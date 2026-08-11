@@ -79,6 +79,12 @@ class MetaApiBroker:
     async def positions(self) -> list:
         return await self._require_connection().get_positions()
 
+    async def modify_position(self, position_id, stop_loss=None,
+                              take_profit=None):
+        """Move a live position's exits (e.g. breakeven-lock a winner)."""
+        conn = self._require_connection()
+        return await conn.modify_position(str(position_id), stop_loss, take_profit)
+
     async def close_position(self, position_id) -> dict:
         return await self._require_connection().close_position(str(position_id))
 

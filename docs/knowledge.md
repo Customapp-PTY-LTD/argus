@@ -18,6 +18,8 @@ on authority — not even the classics. Sources are the public trading canon
 | Never trade without a stop | Van Tharp risk math | broker-side SL/TP, always |
 | Scheduled news whipsaw is untradeable | event-driven canon | calendar stand-aside guard |
 | Win rate is not profitability; expectancy rules | Van Tharp R-multiples | Edge tile (payoff ratio) |
+| Never let a winner become a loser | trend-following canon | breakeven lock + profit-protect exit (2026-08-11) |
+| A dead thesis doesn't earn the full stop | Douglas, Elder | flip cut: losing + conviction flipped → smaller loss now |
 | The market teaches which setups are yours | Douglas (discipline) | the playbook |
 | Psychology is the weakest link — automate it | Douglas | argus itself |
 
