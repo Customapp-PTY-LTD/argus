@@ -264,7 +264,14 @@ class Runner:
             verdict = None
             # Protect rules run before the time-decay clock: profit is
             # grabbed when offered, dead theses are cut at the smaller loss.
-            if peak >= self.PROTECT_TRIGGER * tp_pct and profit_pct <= peak * 0.5:
+            # Velocity take (from the human's graded instinct, 2026-08-12):
+            # target-pace profit arriving in under half the horizon is a
+            # gift — bank it rather than hold for the last quarter.
+            if elapsed_frac < 0.5 and profit_pct >= 0.75 * tp_pct:
+                verdict = (f"velocity take: {profit_pct:+.3f}% "
+                           f"(≥75% of target) in only {elapsed_frac:.0%} of "
+                           f"the horizon — profit-to-time too good to hold")
+            elif peak >= self.PROTECT_TRIGGER * tp_pct and profit_pct <= peak * 0.5:
                 verdict = (f"profit protect: peaked {peak:+.3f}%, now "
                            f"{profit_pct:+.3f}% — banking it before the "
                            f"round-trip")
@@ -413,6 +420,7 @@ class Runner:
                         "instruments": [command["instrument"]],
                         "score": -0.5 if was_long else 0.5,
                         "horizon_minutes": horizon,
+                        "raw": {"ref": ref},   # lets the portal attach the why
                     })
                     status, result = "done", f"closed {ref} at {deal.get('profit')}"
                 elif command["kind"] == "open_override":

@@ -446,6 +446,19 @@ var _dataFunctions = function () {
             return error ? { success: false, error: error.message } : { success: true };
         },
 
+        saveCloseReason: async function (ref, reason) {
+            if (!this.isLive()) return { success: false, error: 'no backend' };
+            const sb = this.getSupabase();
+            const { error } = await sb.from('trades')
+                .update({ close_reason: reason }).eq('ref', ref);
+            // attach the why to the graded human_exit signal too, so the
+            // weekly review can score reasons against reality
+            await sb.from('signals')
+                .update({ raw: { ref: ref, reason: reason } })
+                .eq('kind', 'human_exit').contains('raw', { ref: ref });
+            return error ? { success: false, error: error.message } : { success: true };
+        },
+
         saveTradeNote: async function (ref, note) {
             if (!this.isLive()) return { success: false, error: 'no backend' };
             const { error } = await this.getSupabase().from('trades')

@@ -886,3 +886,11 @@ body.ag-offcanvas-open .ag-offcanvas-backdrop { opacity: 1; pointer-events: auto
 .ag-pos-clickable { cursor: pointer; }
 .ag-pos-clickable:hover { background: rgba(0,0,0,0.04); }
 .ag-offcanvas .ag-kill-btn { display: flex; justify-content: center; margin: 0; box-sizing: border-box; }
+
+/* Close-reason chips */
+.ag-reason-chips { display: flex; flex-direction: column; gap: 0.4rem; }
+.ag-reason-chips button { text-align: left; padding: 0.5rem 0.6rem; font-size: 0.8rem;
+    border: 1px solid var(--ag-border, rgba(0,0,0,0.2)); border-radius: 8px;
+    background: transparent; color: inherit; cursor: pointer; }
+.ag-reason-chips button.active { border-color: var(--ag-accent, #a5852f);
+    background: rgba(165,133,47,0.12); font-weight: 600; }

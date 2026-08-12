@@ -549,7 +549,44 @@ function openTradeInspector(p) {
     });
     document.getElementById('agOcClose').addEventListener('click', async () => {
         const r = await dataFunctions.requestClosePosition(p.instrument, p.id);
-        say(r.success ? 'Close filed — argus executes within ~20s and logs the realized P&L.' : 'Failed: ' + r.error);
+        if (!r.success) { say('Failed: ' + r.error); return; }
+        // Close FIRST, ask why second — the reason becomes graded data.
+        const oc2 = document.getElementById('agTradeOffcanvas');
+        oc2.innerHTML = `
+            <div class="ag-offcanvas-head">
+                <strong>Closed. Why?</strong>
+                <button type="button" class="ag-offcanvas-close" aria-label="Close panel">&times;</button>
+            </div>
+            <p class="ag-oc-meta">Your reason gets graded against what the market does next —
+            reasons that keep being right become bot rules.</p>
+            <div class="ag-reason-chips">
+                <button data-r="profit-for-time">Great profit for the time held</button>
+                <button data-r="thesis-dead">The thesis is dead — momentum gone</button>
+                <button data-r="event-risk">Event/news risk ahead</button>
+                <button data-r="structure-top">Chart looks toppy / at resistance</button>
+                <button data-r="gut">Gut feel / other</button>
+            </div>
+            <textarea id="agOcReasonText" class="form-control form-control-sm mt-2" rows="2"
+                      placeholder="optional: say it in your own words"></textarea>
+            <button type="button" class="btn btn-primary btn-sm w-100 mt-2" id="agOcReasonSave">Save reason</button>
+            <p class="ag-oc-note" id="agOcStatus"></p>`;
+        oc2.querySelector('.ag-offcanvas-close').addEventListener('click', closeTradeInspector);
+        let chosen = null;
+        oc2.querySelectorAll('.ag-reason-chips button').forEach(b =>
+            b.addEventListener('click', () => {
+                chosen = b.dataset.r;
+                oc2.querySelectorAll('.ag-reason-chips button').forEach(x =>
+                    x.classList.toggle('active', x === b));
+            }));
+        document.getElementById('agOcReasonSave').addEventListener('click', async () => {
+            const text = document.getElementById('agOcReasonText').value.trim();
+            const reason = (chosen || 'unspecified') + (text ? ': ' + text : '');
+            const rr = await dataFunctions.saveCloseReason(p.id, reason);
+            const s = document.getElementById('agOcStatus');
+            if (s) s.textContent = rr.success
+                ? 'Saved — reality grades this call over the next horizon; see the Signals page and the weekly review.'
+                : 'Failed: ' + rr.error;
+        });
     });
     requestAnimationFrame(() => document.body.classList.add('ag-offcanvas-open'));
 }

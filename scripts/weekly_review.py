@@ -74,6 +74,23 @@ lines = [
     + (f" ({n_acc[0]/n_acc[1]:.0%})" if n_acc[1] else ""),
     (lambda h: f"- Human exit calls: {h[0]}/{h[1]}"
      + (f" ({h[0]/h[1]:.0%})" if h[1] else " (none this week)"))(acc("human_exit")),
+]
+
+# Human close reasons, scored by category: reasons that keep grading well
+# are candidates to become bot rules (velocity-take was born this way).
+hx = sb.select("signals", {"kind": "human_exit", "outcome_at": f"gte.{since}"},
+               "raw,outcome_correct", limit=200) or []
+by_reason = {}
+for s in hx:
+    r = ((s.get("raw") or {}).get("reason") or "unspecified").split(":")[0]
+    agg = by_reason.setdefault(r, [0, 0])
+    agg[1] += 1
+    agg[0] += 1 if s.get("outcome_correct") else 0
+if by_reason:
+    lines += ["", "## Your close reasons, graded"]
+    lines += [f"- {r}: {ok}/{n}" + (f" ({ok/n:.0%})" if n else "")
+              for r, (ok, n) in sorted(by_reason.items(), key=lambda kv: -kv[1][1])]
+lines += [
     "",
     "## What argus changed about itself",
 ]
