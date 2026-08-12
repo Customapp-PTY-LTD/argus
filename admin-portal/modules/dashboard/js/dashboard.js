@@ -512,6 +512,8 @@ function openTradeInspector(p) {
         <p class="ag-oc-label">Argus's reasoning</p>
         <p class="ag-oc-reason">${esc(p.reason || '—')}</p>
         <p class="ag-oc-meta">${p.lots.toFixed(2)} lots @ ${p.entry} · opened ${esc(dataFunctions.formatClock(p.openedAt))}
+           · <strong>held ${(() => { const h = (Date.now() - p.openedAt) / 3600e3;
+               return h < 1 ? Math.round(h * 60) + 'm' : h.toFixed(1) + 'h'; })()}</strong>
            · peak ${(p.peakPct >= 0 ? '+' : '')}${p.peakPct.toFixed(2)}%</p>
         <p class="ag-oc-label">Exits — edit and apply</p>
         <div class="ag-oc-grid">
