@@ -81,7 +81,8 @@ async function renderSignalsTable() {
             }
         }
         return `
-            <tr>
+            <tr${s.actioned ? ` class="ag-pos-clickable" data-inst="${esc(s.instruments[0] || '')}" data-at="${s.at}"
+                 title="this signal became a trade — click for its record"` : ''}>
                 <td class="ag-signal-when" title="${esc(dataFunctions.formatTimeAgo(s.at))}">${esc(dataFunctions.formatClock(s.at))}</td>
                 <td class="ag-signal-source">${esc(s.source)}</td>
                 <td class="ag-signal-headline">${esc(s.headline)}</td>
@@ -98,4 +99,12 @@ async function renderSignalsTable() {
                     : '<span class="ag-chip ag-chip-flat">logged</span>'}</td>
             </tr>`;
     }).join('');
+
+    if (!body.dataset.recordWired && window.agOpenTradeForContext) {
+        body.dataset.recordWired = '1';
+        body.addEventListener('click', (e) => {
+            const row = e.target.closest('tr[data-inst]');
+            if (row) window.agOpenTradeForContext(row.dataset.inst, Number(row.dataset.at));
+        });
+    }
 }

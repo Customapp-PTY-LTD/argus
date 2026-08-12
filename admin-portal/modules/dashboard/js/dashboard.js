@@ -618,10 +618,22 @@ async function hydrateDashDecisions() {
     };
 
     feedEl.innerHTML = decisions.map(d => `
-        <div class="ag-decision-row">
+        <div class="ag-decision-row${d.instrument !== 'ALL' ? ' ag-pos-clickable' : ''}"
+             data-inst="${esc(d.instrument)}" data-at="${d.at}"
+             ${d.instrument !== 'ALL' ? 'title="click for the trade behind this decision"' : ''}>
             <span class="ag-decision-time" title="${esc(dataFunctions.formatTimeAgo(d.at))}">${esc(dataFunctions.formatClock(d.at))}</span>
             <span class="ag-decision-instrument">${esc(d.instrument)}</span>
             ${actionChip(d.action)}
             <span class="ag-decision-detail">${esc(d.detail)}</span>
         </div>`).join('');
+
+    if (!feedEl.dataset.recordWired && window.agOpenTradeForContext) {
+        feedEl.dataset.recordWired = '1';
+        feedEl.addEventListener('click', (e) => {
+            const row = e.target.closest('.ag-decision-row[data-inst]');
+            if (row && row.dataset.inst !== 'ALL') {
+                window.agOpenTradeForContext(row.dataset.inst, Number(row.dataset.at));
+            }
+        });
+    }
 }
