@@ -241,7 +241,9 @@ var _dataFunctions = function () {
                     sl: r.sl == null ? null : Number(r.sl),
                     tp: r.tp == null ? null : Number(r.tp),
                     note: r.note || '',
-                    peakPct: Number(r.peak_pct || 0)
+                    peakPct: Number(r.peak_pct || 0),
+                    estTpUsd: r.est_tp_usd == null ? null : Number(r.est_tp_usd),
+                    estSlUsd: r.est_sl_usd == null ? null : Number(r.est_sl_usd)
                 }));
             }
             const res = await serve(MOCK.openPositions);

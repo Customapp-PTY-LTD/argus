@@ -520,6 +520,11 @@ function openTradeInspector(p) {
             <label>Stop loss <input type="number" step="0.1" id="agOcSl" value="${p.sl ?? ''}"></label>
             <label>Take profit <input type="number" step="0.1" id="agOcTp" value="${p.tp ?? ''}"></label>
         </div>
+        ${p.estTpUsd != null || p.estSlUsd != null ? `
+        <p class="ag-oc-meta">${p.estTpUsd != null ? 'if target hits: <strong class="ag-pos">≈ +' +
+            esc(dataFunctions.formatMoney(Math.abs(p.estTpUsd), p.currency)) + '</strong>' : ''}
+           ${p.estSlUsd != null ? ' · if stop hits: <strong class="ag-neg">≈ −' +
+            esc(dataFunctions.formatMoney(Math.abs(p.estSlUsd), p.currency)) + '</strong>' : ''}</p>` : ''}
         <button type="button" class="btn btn-primary btn-sm w-100 mt-2" id="agOcApply">Apply new exits</button>
         <p class="ag-oc-label mt-3">Your note on this trade</p>
         <textarea id="agOcNote" class="form-control form-control-sm" rows="2"

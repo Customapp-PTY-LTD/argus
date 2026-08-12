@@ -116,7 +116,7 @@ class Runner:
 
     async def _sync_positions(self) -> None:
         open_rows = self._supabase.select(
-            "trades", {"closed_at": None}, "ref,opened_at,instrument"
+            "trades", {"closed_at": None}, "ref,opened_at,instrument,entry,sl,tp"
         ) or []
         if not open_rows:
             return
@@ -127,10 +127,26 @@ class Runner:
             ref = str(row["ref"])
             position = broker_positions.get(ref)
             if position is not None:
-                # Still open: refresh floating P&L so the portal is live
-                self._supabase.update("trades", {"ref": ref}, {
-                    "pnl": position.get("profit"),
-                })
+                # Still open: refresh floating P&L so the portal is live,
+                # plus dollar estimates for the exits — derived from the
+                # position's own live dollar-per-point, so they're exact.
+                update = {"pnl": position.get("profit")}
+                try:
+                    entry = float(row.get("entry") or 0)
+                    current = float(position.get("currentPrice") or 0)
+                    profit = float(position.get("profit") or 0)
+                    if entry and current and abs(current - entry) > 1e-6:
+                        rate = profit / (current - entry)
+                        if 0 < abs(rate) < 1e6:
+                            if row.get("tp"):
+                                update["est_tp_usd"] = round(
+                                    rate * (float(row["tp"]) - entry), 2)
+                            if row.get("sl"):
+                                update["est_sl_usd"] = round(
+                                    rate * (float(row["sl"]) - entry), 2)
+                except (TypeError, ValueError, ZeroDivisionError):
+                    pass
+                self._supabase.update("trades", {"ref": ref}, update)
                 continue
 
             # Gone at the broker: SL/TP hit or closed in a terminal — finalize
