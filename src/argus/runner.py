@@ -538,8 +538,69 @@ class Runner:
         self._supabase.update("bot_status", {"id": 1},
                               {"last_heartbeat": _utc_now()})
 
+    # ── The Day Guard: the day's P&L gets the same protection a trade does ──
+    DAY_BANK_TRIGGER = 50.0    # a day that peaked at least this much...
+    DAY_BANK_KEEP = 0.5        # ...gets banked if it decays to this fraction
+
+    async def _day_guard(self, rules: dict) -> None:
+        today = datetime.datetime.now(datetime.timezone.utc).date()
+        if getattr(self, "_day_locked", None) == today:
+            rules["_schedule_off"] = True
+            return
+        day_start = f"{today.isoformat()}T00:00:00+00:00"
+        first = self._supabase.select("account_snapshots",
+            {"at": f"gte.{day_start}"}, "equity", order="at.asc", limit=1) or []
+        peak = self._supabase.select("account_snapshots",
+            {"at": f"gte.{day_start}"}, "equity", order="equity.desc", limit=1) or []
+        if not first or not peak:
+            return
+        info = await self._broker.account_information()
+        base = float(first[0]["equity"])
+        day_pnl = float(info.get("equity", base)) - base
+        day_peak = float(peak[0]["equity"]) - base
+
+        max_loss = float(rules.get("max_daily_loss") or 0)
+        tripped = None
+        if max_loss and day_pnl <= -max_loss:
+            tripped = (f"max daily loss: day P&L {day_pnl:+.2f} breached "
+                       f"-{max_loss:.0f}")
+        elif (day_peak >= self.DAY_BANK_TRIGGER
+              and day_pnl <= day_peak * self.DAY_BANK_KEEP):
+            tripped = (f"bank the day: peaked {day_peak:+.2f}, decayed to "
+                       f"{day_pnl:+.2f} — a green day must not turn red")
+        if not tripped:
+            return
+
+        open_rows = self._supabase.select(
+            "trades", {"closed_at": None, "origin": "bot"},
+            "ref,instrument,opened_at") or []
+        for row in open_rows:
+            ref = str(row["ref"])
+            try:
+                await self._broker.close_position(ref)
+                deal = await self._broker.closing_deal(ref)
+                opened = datetime.datetime.fromisoformat(
+                    row["opened_at"].replace("Z", "+00:00"))
+                self._supabase.update("trades", {"ref": ref}, {
+                    "exit": deal.get("price"), "pnl": deal.get("profit"),
+                    "closed_at": _utc_now(),
+                    "hold_hours": round((datetime.datetime.now(
+                        datetime.timezone.utc) - opened).total_seconds() / 3600, 2),
+                    "close_reason": "day-guard"})
+                print(f"  DAY GUARD closed {ref}: {deal.get('profit')}")
+            except Exception as e:
+                print(f"  day guard close failed for {ref}: {e}")
+        self._day_locked = today
+        rules["_schedule_off"] = True
+        self._supabase.insert("decisions", {
+            "instrument": "ALL", "action": "close",
+            "detail": (f"DAY GUARD: {tripped}. All positions closed, no new "
+                       f"trades until 00:00 UTC. The day keeps what it earned.")})
+        print(f"  DAY GUARD tripped: {tripped}")
+
     async def _broker_work(self, rules: dict, instruments: list) -> None:
         await self._sync_positions()
+        await self._day_guard(rules)
         await self._manage_pilot_trades(rules)
         self._pulse()
         await self._process_commands(rules)
