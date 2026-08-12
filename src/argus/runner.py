@@ -543,8 +543,15 @@ class Runner:
     DAY_BANK_KEEP = 0.5        # ...gets banked if it decays to this fraction
 
     async def _day_guard(self, rules: dict) -> None:
-        today = datetime.datetime.now(datetime.timezone.utc).date()
-        if getattr(self, "_day_locked", None) == today:
+        mode = rules.get("guard_mode") or "learn"
+        now_dt = datetime.datetime.now(datetime.timezone.utc)
+        # learn mode: a tripped guard costs a 2h cooldown, never the day
+        until = getattr(self, "_day_lock_until", None)
+        if until and now_dt < until:
+            rules["_schedule_off"] = True
+            return
+        today = now_dt.date()
+        if mode == "prove" and getattr(self, "_day_locked", None) == today:
             rules["_schedule_off"] = True
             return
         day_start = f"{today.isoformat()}T00:00:00+00:00"
@@ -561,13 +568,21 @@ class Runner:
 
         max_loss = float(rules.get("max_daily_loss") or 0)
         tripped = None
-        if max_loss and day_pnl <= -max_loss:
-            tripped = (f"max daily loss: day P&L {day_pnl:+.2f} breached "
-                       f"-{max_loss:.0f}")
-        elif (day_peak >= self.DAY_BANK_TRIGGER
-              and day_pnl <= day_peak * self.DAY_BANK_KEEP):
-            tripped = (f"bank the day: peaked {day_peak:+.2f}, decayed to "
-                       f"{day_pnl:+.2f} — a green day must not turn red")
+        if mode == "learn":
+            # Tuition is fine; catastrophe is not. 3× the configured loss
+            # is the floor, and it costs a cooldown, not the session.
+            if max_loss and day_pnl <= -(max_loss * 3):
+                tripped = (f"catastrophic floor (learn mode): day P&L "
+                           f"{day_pnl:+.2f} breached -{max_loss * 3:.0f} — "
+                           f"2h cooldown to stop a spiral, then back to school")
+        else:
+            if max_loss and day_pnl <= -max_loss:
+                tripped = (f"max daily loss: day P&L {day_pnl:+.2f} breached "
+                           f"-{max_loss:.0f}")
+            elif (day_peak >= self.DAY_BANK_TRIGGER
+                  and day_pnl <= day_peak * self.DAY_BANK_KEEP):
+                tripped = (f"bank the day: peaked {day_peak:+.2f}, decayed to "
+                           f"{day_pnl:+.2f} — a green day must not turn red")
         if not tripped:
             return
 
@@ -590,13 +605,18 @@ class Runner:
                 print(f"  DAY GUARD closed {ref}: {deal.get('profit')}")
             except Exception as e:
                 print(f"  day guard close failed for {ref}: {e}")
-        self._day_locked = today
+        if mode == "learn":
+            self._day_lock_until = now_dt + datetime.timedelta(hours=2)
+            stand_down = "2 hours"
+        else:
+            self._day_locked = today
+            stand_down = "until 00:00 UTC"
         rules["_schedule_off"] = True
         self._supabase.insert("decisions", {
             "instrument": "ALL", "action": "close",
-            "detail": (f"DAY GUARD: {tripped}. All positions closed, no new "
-                       f"trades until 00:00 UTC. The day keeps what it earned.")})
-        print(f"  DAY GUARD tripped: {tripped}")
+            "detail": (f"DAY GUARD ({mode}): {tripped}. Positions closed, "
+                       f"standing down {stand_down}.")})
+        print(f"  DAY GUARD tripped ({mode}): {tripped}")
 
     async def _broker_work(self, rules: dict, instruments: list) -> None:
         await self._sync_positions()

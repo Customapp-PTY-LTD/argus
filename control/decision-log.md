@@ -153,3 +153,8 @@ Every meaningful decision, newest first. Format: date, decision, reasoning, alte
 
 - **Decision:** Retraining is now a scheduled discipline, not an ad-hoc habit. Saturdays 10:00 (launchd `za.co.customapp.argus.weekly`) the ritual runs: honest weekly review written to control/reports/ -> full wide sweep over the ever-deepening candle archive -> refine sweep (incl. exit tuning) around survivors. Adoption remains gated on walk-forward out-of-sample survival - retrained logic is re-backtested before it deploys, always. First full-week run: w/e 2026-08-15. Mac must be awake (lid open / on power) for the Saturday run; movie.sh remains the manual trigger.
 - **Why:** Stage 6's exit gates demand a periodic review process and re-backtest-before-deploy. Both now exist as running code with an audit trail (weekly report file + decisions row per ritual).
+
+## 2026-08-12 - Two named regimes end the learn-vs-protect whipsaw
+
+- **Decision:** `risk_settings.guard_mode`: **learn** (now) - trade freely, losses are tuition; only a catastrophic floor (3x max_daily_loss = -450) trips, costing a 2h cooldown, never the session; bank-the-day OFF. **prove** - the full Day Guard as built (max loss -150, bank-the-day); Stage 7's entry evidence must come from sustained green under 'prove'. The Day Guard's first firing (banked a +164-peak day at ~breakeven) was correct medicine at the wrong stage - user called it: a learning bot locked out of its classroom.
+- **Meta-rule adopted (the actual fix for "the framework feels shaky"):** configuration changes go through the validated channels - sweep adoptions and the Saturday review - not mid-session reactions. Live hand-tunes are for genuine bugs and safety, not mood. This applies to the human AND the assistant.
