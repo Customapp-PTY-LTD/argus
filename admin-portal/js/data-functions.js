@@ -315,6 +315,9 @@ var _dataFunctions = function () {
                     sl: r.sl == null ? null : Number(r.sl),
                     tp: r.tp == null ? null : Number(r.tp),
                     setupKey: r.setup_key || null,
+                    note: r.note || '',
+                    closeReason: r.close_reason || null,
+                    peakPct: Number(r.peak_pct || 0),
                     isTest: !!r.is_test,
                     origin: r.origin || (r.is_test ? 'test' : 'manual')
                 }));

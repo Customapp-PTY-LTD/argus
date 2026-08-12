@@ -146,22 +146,81 @@ function renderTradesTable(trades) {
                 <td class="ag-trade-mono text-end">${t.entry}</td>
                 <td class="ag-trade-mono text-end">${t.exit == null ? '—' : t.exit}</td>
                 <td class="ag-trade-mono text-end ${pnlClass}" ${t.closedAt ? '' : 'title="floating — refreshed live"'}>${esc(dataFunctions.formatSignedMoney(t.pnl, t.currency))}${t.closedAt ? '' : ' ~'}</td>
-            </tr>
-            <tr class="ag-trade-reason-row" data-reason-for="${esc(t.id)}" hidden>
-                <td colspan="10">
-                    <div class="ag-trade-reason">
-                        <i class="fas fa-feather"></i>
-                        <span class="label">why</span>
-                        <span>${esc(t.reason)}</span>
-                    </div>
-                </td>
             </tr>`;
     }).join('');
 
-    body.querySelectorAll('tr[data-trade]').forEach(row => {
-        row.addEventListener('click', () => {
-            const reasonRow = body.querySelector('tr[data-reason-for="' + row.getAttribute('data-trade') + '"]');
-            if (reasonRow) reasonRow.hidden = !reasonRow.hidden;
-        });
+    body.querySelectorAll('tr[data-trade]').forEach((row, i) => {
+        row.style.cursor = 'pointer';
+        row.addEventListener('click', () => openTradeRecord(trades[i]));
     });
+}
+
+// ── Record explainer: the trade's whole story in an offcanvas ──
+async function openTradeRecord(t) {
+    if (!t) return;
+    const esc = dataFunctions.escapeHtml;
+    const [decisions, playbook] = await Promise.all([
+        dataFunctions.getRecentDecisions({ limit: 150 }),
+        dataFunctions.getPlaybook()
+    ]);
+    const windowStart = t.openedAt - 3600e3;
+    const windowEnd = (t.closedAt || Date.now()) + 3600e3;
+    const trail = decisions.filter(d => d.instrument === t.instrument &&
+        d.at >= windowStart && d.at <= windowEnd);
+    const page = t.setupKey ? playbook.find(p => p.setupKey === t.setupKey) : null;
+
+    const won = t.pnl > 0;
+    let verdict;
+    if (!t.closedAt) verdict = 'Still open — being managed live.';
+    else if (t.closeReason) verdict = 'Closed by a human: ' + t.closeReason + '.';
+    else if (won) verdict = 'Closed ' + dataFunctions.formatSignedMoney(t.pnl, t.currency) +
+        ' — the discipline banked it.';
+    else {
+        const slPct = t.sl && t.entry ? Math.abs(t.sl - t.entry) / t.entry * 100 : null;
+        const lossPct = t.exit && t.entry ? Math.abs(t.exit - t.entry) / t.entry * 100 : null;
+        verdict = 'A loss — ' + dataFunctions.formatSignedMoney(t.pnl, t.currency) +
+            (slPct && lossPct && lossPct < slPct * 0.9
+                ? '. Cut at ' + lossPct.toFixed(2) + '% — under the ' + slPct.toFixed(2) +
+                  '% stop, so the exit rules took the smaller loss rather than riding to the stop.'
+                : '. The stop did its job: worst case was capped before the trade was ever opened.');
+    }
+
+    let oc = document.getElementById('agTradeOffcanvas');
+    if (!oc) {
+        oc = document.createElement('div');
+        oc.id = 'agTradeOffcanvas';
+        oc.className = 'ag-offcanvas';
+        document.body.appendChild(oc);
+        const backdrop = document.createElement('div');
+        backdrop.id = 'agOffcanvasBackdrop';
+        backdrop.className = 'ag-offcanvas-backdrop';
+        backdrop.addEventListener('click', () => document.body.classList.remove('ag-offcanvas-open'));
+        document.body.appendChild(backdrop);
+    }
+    oc.innerHTML = `
+        <div class="ag-offcanvas-head">
+            <strong>${esc(t.instrument)} ${esc(t.side)}</strong>
+            <span class="${won ? 'ag-pos' : 'ag-neg'}">${esc(dataFunctions.formatSignedMoney(t.pnl, t.currency))}</span>
+            <button type="button" class="ag-offcanvas-close" aria-label="Close panel">&times;</button>
+        </div>
+        <p class="ag-ask-verdict">${esc(verdict)}</p>
+        <p class="ag-oc-label">Why it was opened</p>
+        <p class="ag-oc-reason">${esc(t.reason || '—')}</p>
+        <p class="ag-oc-label">The numbers</p>
+        <p class="ag-oc-meta">${t.lots.toFixed(2)} lots @ ${t.entry}${t.exit ? ' → ' + t.exit : ''}
+            · held ${t.holdHours ? (t.holdHours < 1 ? Math.round(t.holdHours * 60) + 'm' : t.holdHours.toFixed(1) + 'h') : '—'}
+            · peaked ${(t.peakPct >= 0 ? '+' : '')}${t.peakPct.toFixed(2)}%
+            ${t.sl ? '· stop ' + t.sl : ''} ${t.tp ? '· target ' + t.tp : ''}</p>
+        ${page ? `<p class="ag-oc-label">This setup's record</p>
+            <p class="ag-oc-meta">${esc(page.description)} — live ${page.wins}W/${page.trades - page.wins}L
+            (${dataFunctions.formatMoney(page.totalPnl, t.currency)})${page.btTrades ?
+            ' · backtest ' + page.btWins + 'W/' + (page.btTrades - page.btWins) + 'L' : ''}</p>` : ''}
+        ${t.note ? `<p class="ag-oc-label">Your note</p><p class="ag-oc-reason">${esc(t.note)}</p>` : ''}
+        <p class="ag-oc-label">Decision trail</p>
+        ${trail.length ? trail.map(d => '<p class="ag-ask-trail">' +
+            esc(dataFunctions.formatClock(d.at)) + ' · ' + esc(d.detail) + '</p>').join('')
+            : '<p class="ag-oc-meta">no logged decisions in this trade\'s window</p>'}`;
+    oc.querySelector('.ag-offcanvas-close').addEventListener('click',
+        () => document.body.classList.remove('ag-offcanvas-open'));
+    requestAnimationFrame(() => document.body.classList.add('ag-offcanvas-open'));
 }
