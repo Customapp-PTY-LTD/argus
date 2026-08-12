@@ -162,7 +162,7 @@ class Runner:
     # The horizon is an estimate, not a guillotine: at expiry the bot may
     # extend a trade while its live conviction still backs the direction.
     EXTEND_MIN_CONVICTION = 0.30   # |brain score| in trade direction to extend
-    MAX_LIFETIME_FACTOR = 3.0      # hard cap: no trade outlives 3× its horizon
+    MAX_LIFETIME_FACTOR = 2.0      # hard cap: no trade outlives 2× its horizon
     # Profit protection arms once a trade peaks past this fraction of its
     # target. 0.40 proved too loose — a +0.38% swell (+$50 at 10×) walked
     # away un-banked on 2026-08-11. At 0.20 (0.3% of price on a 1.5%

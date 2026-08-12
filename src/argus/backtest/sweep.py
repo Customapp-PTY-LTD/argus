@@ -36,7 +36,8 @@ HORIZONS = {"5m": [30, 60, 120], "15m": [60, 180, 360], "1h": [240, 720, 1440]}
 THRESHOLDS = [0.35, 0.50, 0.65]
 WEIGHT_LEVELS = [0.10, 0.25, 0.40, 0.55]
 MIN_OOS_TRADES = 30
-HORIZONS_REFINE = [240, 360, 480, 720]
+HORIZONS_REFINE = [120, 180, 240, 360]   # probing faster: how quick can we
+                                          # trade before the edge dies?
 
 
 def refine_weight_grid():
