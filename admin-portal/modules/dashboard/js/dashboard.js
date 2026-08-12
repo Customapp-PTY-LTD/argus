@@ -583,9 +583,12 @@ function openTradeInspector(p) {
             const reason = (chosen || 'unspecified') + (text ? ': ' + text : '');
             const rr = await dataFunctions.saveCloseReason(p.id, reason);
             const s = document.getElementById('agOcStatus');
-            if (s) s.textContent = rr.success
-                ? 'Saved — reality grades this call over the next horizon; see the Signals page and the weekly review.'
-                : 'Failed: ' + rr.error;
+            if (!rr.success) { if (s) s.textContent = 'Failed: ' + rr.error; return; }
+            if (s) s.textContent = 'Saved — reality grades this call over the next horizon. ✓';
+            setTimeout(() => {
+                closeTradeInspector();
+                hydrateDashPositions();
+            }, 900);
         });
     });
     requestAnimationFrame(() => document.body.classList.add('ag-offcanvas-open'));
