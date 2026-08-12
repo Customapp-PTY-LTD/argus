@@ -127,7 +127,7 @@ function renderTradesTable(trades) {
         // How long the trade lived — closed trades use the recorded hold,
         // open ones tick live against now.
         const heldHours = t.closedAt
-            ? t.holdHours
+            ? (t.holdHours || (t.openedAt ? (t.closedAt - t.openedAt) / 3600e3 : null))
             : (t.openedAt ? (Date.now() - t.openedAt) / 3600e3 : null);
         const heldCell = heldHours == null ? '—'
             : heldHours < 1 ? Math.round(heldHours * 60) + 'm'

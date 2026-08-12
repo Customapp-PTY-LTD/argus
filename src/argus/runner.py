@@ -396,9 +396,18 @@ class Runner:
                     ref = str(payload.get("ref"))
                     await self._broker.close_position(ref)
                     deal = await self._broker.closing_deal(ref)
+                    trow = self._supabase.select_one(
+                        "trades", {"ref": ref}, "opened_at") or {}
+                    hold_hours = None
+                    if trow.get("opened_at"):
+                        opened = datetime.datetime.fromisoformat(
+                            trow["opened_at"].replace("Z", "+00:00"))
+                        hold_hours = round(
+                            (datetime.datetime.now(datetime.timezone.utc)
+                             - opened).total_seconds() / 3600, 2)
                     self._supabase.update("trades", {"ref": ref}, {
                         "exit": deal.get("price"), "pnl": deal.get("profit"),
-                        "closed_at": _utc_now()})
+                        "closed_at": _utc_now(), "hold_hours": hold_hours})
                     self._supabase.insert("decisions", {
                         "instrument": command["instrument"], "action": "close",
                         "detail": (f"HUMAN CLOSE: position {ref} closed from the "
