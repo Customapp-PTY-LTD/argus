@@ -449,6 +449,18 @@ var _dataFunctions = function () {
             return error ? { success: false, error: error.message } : { success: true };
         },
 
+        getCandles: async function (symbol, fromMs, toMs) {
+            if (!this.isLive()) return [];
+            const { data, error } = await this.getSupabase()
+                .from('market_candles').select('time,close')
+                .eq('symbol', symbol).eq('timeframe', '1m')
+                .gte('time', new Date(fromMs).toISOString())
+                .lte('time', new Date(toMs).toISOString())
+                .order('time', { ascending: true }).limit(1000);
+            if (error) { console.error('getCandles:', error.message); return []; }
+            return (data || []).map(r => ({ t: Date.parse(r.time), c: Number(r.close) }));
+        },
+
         saveCloseReason: async function (ref, reason) {
             if (!this.isLive()) return { success: false, error: 'no backend' };
             const sb = this.getSupabase();

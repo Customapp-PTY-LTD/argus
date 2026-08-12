@@ -894,3 +894,18 @@ body.ag-offcanvas-open .ag-offcanvas-backdrop { opacity: 1; pointer-events: auto
     background: transparent; color: inherit; cursor: pointer; }
 .ag-reason-chips button.active { border-color: var(--ag-accent, #a5852f);
     background: rgba(165,133,47,0.12); font-weight: 600; }
+
+/* Trade chart in the offcanvas */
+.ag-oc-chart { margin: 0.5rem 0 0.2rem; }
+.ag-trade-chart { width: 100%; height: auto; display: block; }
+.ag-tc-line { fill: none; stroke: var(--ag-mark-blue); stroke-width: 1.6; }
+.ag-tc-area { fill: var(--ag-mark-blue); opacity: 0.08; stroke: none; }
+.ag-tc-window { fill: var(--ag-accent, #9a6d10); opacity: 0.08; }
+.ag-tc-stop { stroke: var(--ag-mark-red); stroke-width: 1; stroke-dasharray: 4 3; }
+.ag-tc-target { stroke: var(--ag-mark-green); stroke-width: 1; stroke-dasharray: 4 3; }
+.ag-tc-entry { fill: var(--ag-accent, #9a6d10); stroke: var(--ag-panel, #fff); stroke-width: 1.5; }
+.ag-tc-exit-win { fill: var(--ag-mark-green); stroke: var(--ag-panel, #fff); stroke-width: 1.5; }
+.ag-tc-exit-loss { fill: var(--ag-mark-red); stroke: var(--ag-panel, #fff); stroke-width: 1.5; }
+.ag-tc-lbl { font-size: 8px; fill: var(--ag-text-muted, #676455); font-family: var(--ag-font-mono); }
+.ag-tc-lbl-stop { fill: var(--ag-mark-red); }
+.ag-tc-lbl-target { fill: var(--ag-mark-green); }

@@ -515,6 +515,7 @@ function openTradeInspector(p) {
            · <strong>held ${(() => { const h = (Date.now() - p.openedAt) / 3600e3;
                return h < 1 ? Math.round(h * 60) + 'm' : h.toFixed(1) + 'h'; })()}</strong>
            · peak ${(p.peakPct >= 0 ? '+' : '')}${p.peakPct.toFixed(2)}%</p>
+        <div class="ag-oc-chart" id="agOcInspectorChart"></div>
         <p class="ag-oc-label">Exits — edit and apply</p>
         <div class="ag-oc-grid">
             <label>Stop loss <input type="number" step="0.1" id="agOcSl" value="${p.sl ?? ''}"></label>
@@ -592,6 +593,9 @@ function openTradeInspector(p) {
         });
     });
     requestAnimationFrame(() => document.body.classList.add('ag-offcanvas-open'));
+    if (window.agRenderTradeChart) {
+        window.agRenderTradeChart(p, document.getElementById('agOcInspectorChart'));
+    }
 }
 
 function closeTradeInspector() {

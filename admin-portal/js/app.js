@@ -302,6 +302,7 @@ async function openTradeRecord(t) {
         <p class="ag-ask-verdict">${esc(verdict)}</p>
         <p class="ag-oc-label">Why it was opened</p>
         <p class="ag-oc-reason">${esc(t.reason || '—')}</p>
+        <div class="ag-oc-chart" id="agOcRecordChart"></div>
         <p class="ag-oc-label">The numbers</p>
         <p class="ag-oc-meta">${t.lots.toFixed(2)} lots @ ${t.entry}${t.exit ? ' → ' + t.exit : ''}
             · held ${t.holdHours ? (t.holdHours < 1 ? Math.round(t.holdHours * 60) + 'm' : t.holdHours.toFixed(1) + 'h') : '—'}
@@ -319,4 +320,64 @@ async function openTradeRecord(t) {
     oc.querySelector('.ag-offcanvas-close').addEventListener('click',
         () => document.body.classList.remove('ag-offcanvas-open'));
     requestAnimationFrame(() => document.body.classList.add('ag-offcanvas-open'));
+    window.agRenderTradeChart(t, document.getElementById('agOcRecordChart'));
 }
+
+// ── Trade chart: the actual index price around the trade, with the trade
+// drawn on it (entry, exit, stop, target, held window). Theme-aware via
+// the --ag-mark-* tokens. Fills a container element asynchronously.
+window.agRenderTradeChart = async function (t, el) {
+    if (!el || !t || !t.openedAt) return;
+    const endTs = t.closedAt || Date.now();
+    const pad = Math.max(30 * 60e3, (endTs - t.openedAt) * 0.25);
+    let candles = await dataFunctions.getCandles(
+        t.instrument, t.openedAt - pad, endTs + pad);
+    if (candles.length < 5) {
+        el.innerHTML = '<p class="ag-oc-meta">no candle history stored for this window</p>';
+        return;
+    }
+    if (candles.length > 300) {
+        const step = Math.ceil(candles.length / 300);
+        candles = candles.filter((_, i) => i % step === 0);
+    }
+    const W = 320, H = 150, mL = 6, mR = 44, mT = 8, mB = 18;
+    const t0 = candles[0].t, t1 = candles[candles.length - 1].t;
+    let lo = Math.min(...candles.map(c => c.c), t.entry, t.exit || t.entry);
+    let hi = Math.max(...candles.map(c => c.c), t.entry, t.exit || t.entry);
+    const span0 = hi - lo || 1;
+    [t.sl, t.tp].forEach(v => {   // include exits only if they don't squash the price
+        if (v && v > lo - span0 && v < hi + span0) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    });
+    const spanPad = (hi - lo) * 0.06 || 1;
+    lo -= spanPad; hi += spanPad;
+    const X = (ts) => mL + (ts - t0) / (t1 - t0 || 1) * (W - mL - mR);
+    const Y = (v) => mT + (hi - v) / (hi - lo) * (H - mT - mB);
+    const fmtP = (v) => v >= 1000 ? Math.round(v).toLocaleString('en-US') : v.toFixed(2);
+    const fmtT = (ts) => new Date(ts).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+    const line = candles.map((c, i) => (i ? 'L' : 'M') + X(c.t).toFixed(1) + ' ' + Y(c.c).toFixed(1)).join(' ');
+    const area = line + ` L${X(t1).toFixed(1)} ${H - mB} L${X(t0).toFixed(1)} ${H - mB} Z`;
+    const won = t.pnl > 0;
+    const level = (v, cls, label) => (v && v > lo && v < hi) ?
+        `<line x1="${mL}" x2="${W - mR}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" class="ag-tc-${cls}"/>` +
+        `<text x="${W - mR + 3}" y="${(Y(v) + 3).toFixed(1)}" class="ag-tc-lbl ag-tc-lbl-${cls}">${label}</text>` : '';
+
+    el.innerHTML = `
+    <svg viewBox="0 0 ${W} ${H}" class="ag-trade-chart" role="img"
+         aria-label="${t.instrument} price around this trade">
+        <rect x="${X(t.openedAt).toFixed(1)}" y="${mT}" height="${H - mT - mB}"
+              width="${(X(endTs) - X(t.openedAt)).toFixed(1)}" class="ag-tc-window"/>
+        <path d="${area}" class="ag-tc-area"/>
+        <path d="${line}" class="ag-tc-line"/>
+        ${level(t.sl, 'stop', 'stop')}
+        ${level(t.tp, 'target', 'target')}
+        <circle cx="${X(t.openedAt).toFixed(1)}" cy="${Y(t.entry).toFixed(1)}" r="4" class="ag-tc-entry"/>
+        ${t.closedAt && t.exit ? `<circle cx="${X(t.closedAt).toFixed(1)}" cy="${Y(t.exit).toFixed(1)}" r="4"
+              class="${won ? 'ag-tc-exit-win' : 'ag-tc-exit-loss'}"/>` : ''}
+        <text x="${W - mR + 3}" y="${(Y(t.entry) + 3).toFixed(1)}" class="ag-tc-lbl">entry</text>
+        <text x="${mL}" y="${H - 4}" class="ag-tc-lbl">${fmtT(t0)}</text>
+        <text x="${W - mR}" y="${H - 4}" class="ag-tc-lbl" text-anchor="end">${fmtT(t1)}</text>
+        <text x="${W - mR + 3}" y="${mT + 8}" class="ag-tc-lbl">${fmtP(hi)}</text>
+        <text x="${W - mR + 3}" y="${H - mB}" class="ag-tc-lbl">${fmtP(lo)}</text>
+    </svg>`;
+};
