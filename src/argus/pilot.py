@@ -217,21 +217,30 @@ async def consider(broker, supabase, rules: dict, signal: dict) -> bool:
     # The playbook: has this setup already proven itself a loser?
     key, setup_desc = setup_key(side, signal.get("indicators") or {})
     verdict = playbook_verdict(supabase, key)
+    probation = False
     if verdict and verdict["refuse"]:
-        log_skip_once(supabase, symbol,
-                      (f"PLAYBOOK refused '{setup_desc}': this setup is "
-                       f"{verdict['wins']}W/{verdict['trades'] - verdict['wins']}L "
-                       f"for {verdict['total_pnl']:+.2f}"
-                       f"{'%' if verdict['basis'] == 'backtest' else ''} "
-                       f"on the {verdict['basis']} record — argus has "
-                       f"learned not to take it"),
-                      signal_id=signal.get("id"))
-        print(f"  PLAYBOOK refused {side} {symbol}: {key} "
-              f"{verdict['wins']}/{verdict['trades']} pnl {verdict['total_pnl']:+.2f}")
-        return False
+        if (rules.get("guard_mode") or "learn") == "learn":
+            # Learn mode: a ban denies the size, not the lesson. The setup
+            # trades at minimum volume so its record keeps accumulating
+            # evidence to confirm — or overturn — its own ban.
+            probation = True
+        else:
+            log_skip_once(supabase, symbol,
+                          (f"PLAYBOOK refused '{setup_desc}': this setup is "
+                           f"{verdict['wins']}W/{verdict['trades'] - verdict['wins']}L "
+                           f"for {verdict['total_pnl']:+.2f}"
+                           f"{'%' if verdict['basis'] == 'backtest' else ''} "
+                           f"on the {verdict['basis']} record — argus has "
+                           f"learned not to take it"),
+                          signal_id=signal.get("id"))
+            print(f"  PLAYBOOK refused {side} {symbol}: {key} "
+                  f"{verdict['wins']}/{verdict['trades']} pnl {verdict['total_pnl']:+.2f}")
+            return False
 
     spec = await broker.symbol_spec(symbol)
     lots = sized_lots(spec, rules)
+    if probation:
+        lots = float(spec.get("minVolume") or 0.01)
     digits = int(spec.get("digits", 2))
 
     quote = await broker.price(symbol)
@@ -247,7 +256,8 @@ async def consider(broker, supabase, rules: dict, signal: dict) -> bool:
     position = await broker.get_position(position_id)
     entry = position.get("openPrice")
 
-    reason = f"PILOT: {signal['summary']} (score {score:+.2f})"
+    reason = (f"PILOT{' (probation: banned setup, minimum size — testing its own ban)' if probation else ''}: "
+              f"{signal['summary']} (score {score:+.2f})")
     supabase.insert("decisions", {
         "instrument": symbol,
         "action": "open-long" if side == "long" else "open-short",
