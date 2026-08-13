@@ -76,20 +76,26 @@ lines = [
      + (f" ({h[0]/h[1]:.0%})" if h[1] else " (none this week)"))(acc("human_exit")),
 ]
 
-# Human close reasons, scored by category: reasons that keep grading well
-# are candidates to become bot rules (velocity-take was born this way).
-hx = sb.select("signals", {"kind": "human_exit", "outcome_at": f"gte.{since}"},
-               "raw,outcome_correct", limit=200) or []
-by_reason = {}
-for s in hx:
-    r = ((s.get("raw") or {}).get("reason") or "unspecified").split(":")[0]
-    agg = by_reason.setdefault(r, [0, 0])
-    agg[1] += 1
-    agg[0] += 1 if s.get("outcome_correct") else 0
-if by_reason:
-    lines += ["", "## Your close reasons, graded"]
-    lines += [f"- {r}: {ok}/{n}" + (f" ({ok/n:.0%})" if n else "")
-              for r, (ok, n) in sorted(by_reason.items(), key=lambda kv: -kv[1][1])]
+# Human close reasons AND the bot's own exit rules, scored by category:
+# whatever keeps grading well keeps its place; whatever doesn't, goes.
+def scorecard(kind, raw_key, title):
+    rows_ = sb.select("signals", {"kind": kind, "outcome_at": f"gte.{since}"},
+                      "raw,outcome_correct", limit=300) or []
+    by = {}
+    for s in rows_:
+        r = ((s.get("raw") or {}).get(raw_key) or "unspecified").split(":")[0]
+        agg = by.setdefault(r, [0, 0])
+        agg[1] += 1
+        agg[0] += 1 if s.get("outcome_correct") else 0
+    out = []
+    if by:
+        out += ["", f"## {title}"]
+        out += [f"- {r}: {ok}/{n}" + (f" ({ok/n:.0%})" if n else "")
+                for r, (ok, n) in sorted(by.items(), key=lambda kv: -kv[1][1])]
+    return out
+
+lines += scorecard("human_exit", "reason", "Your close reasons, graded")
+lines += scorecard("exit_rule", "rule", "The bot's exit rules, graded")
 lines += [
     "",
     "## What argus changed about itself",

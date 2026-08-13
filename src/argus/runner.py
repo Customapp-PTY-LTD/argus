@@ -331,6 +331,21 @@ class Runner:
                 "action": "close",
                 "detail": f"PILOT exit — {verdict}; realized {deal.get('profit')}",
             })
+            # Every rule-driven exit is itself a prediction ("the favorable
+            # move is over") — grade it like one, so each exit rule accrues
+            # its own scoreboard and keeps its place on evidence.
+            rule_slug = verdict.split(":")[0].strip().replace(" ", "-")
+            self._supabase.insert("signals", {
+                "source": "exit-rule",
+                "kind": "exit_rule",
+                "headline": (f"{rule_slug} exited the {row['side']} "
+                             f"{row['instrument']} at {profit_pct:+.3f}% — "
+                             f"grading whether leaving was right"),
+                "instruments": [row["instrument"]],
+                "score": -0.5 * direction,
+                "horizon_minutes": horizon_min,
+                "raw": {"rule": rule_slug, "ref": ref},
+            })
             self._pilot_extensions.pop(ref, None)
             print(f"  PILOT exit {ref}: {verdict} → pnl={deal.get('profit')}")
 

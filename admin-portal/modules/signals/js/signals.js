@@ -69,7 +69,7 @@ async function renderSignalsTable() {
         const scoreLabel = (s.score >= 0 ? '+' : '') + s.score.toFixed(2);
 
         let outcomeCell = '<span class="ag-chip ag-chip-flat">—</span>';
-        if (s.kind === 'technical' || s.kind === 'news' || s.kind === 'human_exit') {
+        if (['technical', 'news', 'human_exit', 'exit_rule'].includes(s.kind)) {
             const fwd = s.outcomeReturn == null ? '' :
                 ' (market did ' + (s.outcomeReturn >= 0 ? '+' : '') + s.outcomeReturn.toFixed(3) + '%)';
             if (s.outcome === true) {

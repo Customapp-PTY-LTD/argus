@@ -26,7 +26,7 @@ from ..storage.supabase_client import SupabaseClient
 
 SPREAD_ROUND_TRIP_PCT = 0.010   # flat cost assumption per trade, in percent
 EXTEND_MIN_CONVICTION = 0.30    # mirror of the live trade manager
-MAX_LIFETIME_FACTOR = 3.0
+MAX_LIFETIME_FACTOR = 2.0       # kept in lockstep with runner
 THRESHOLD_BUCKETS = [0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70]
 LEARN_FLOOR = 0.10
 
@@ -114,10 +114,15 @@ def replay_symbol(candles: list, cfg: dict) -> dict:
         result = analyze_closes(window, cfg)
         score = result["score"]
 
-        # ── manage the simulated position on this bar ──
+        # ── manage the simulated position on this bar — FULL PARITY with
+        # the live manager (runner._manage_pilot_trades): broker exits,
+        # breakeven lock, velocity take, profit protect, flip cut,
+        # time-decay take/cut, extensions, lifetime cap. The sim must test
+        # the bot that actually trades (decision log 2026-08-13). ──
         if position is not None:
             bar = candles[i]
             lo, hi = float(bar["low"]), float(bar["high"])
+            direction = 1 if position["side"] == "long" else -1
             exit_price, exit_kind = None, None
             if position["side"] == "long":
                 if lo <= position["sl"]:
@@ -129,13 +134,38 @@ def replay_symbol(candles: list, cfg: dict) -> dict:
                     exit_price, exit_kind = position["sl"], "sl"
                 elif lo <= position["tp"]:
                     exit_price, exit_kind = position["tp"], "tp"
-            if exit_price is None and i - position["entry_i"] >= position["allowed"]:
-                same_dir = score > 0 if position["side"] == "long" else score < 0
-                if (same_dir and abs(score) >= EXTEND_MIN_CONVICTION
-                        and position["allowed"] < horizon * MAX_LIFETIME_FACTOR):
-                    position["allowed"] += horizon
-                else:
-                    exit_price, exit_kind = closes[i], "horizon"
+
+            if exit_price is None:
+                profit_pct = ((closes[i] - position["entry"])
+                              / position["entry"] * 100 * direction)
+                position["peak"] = max(position.get("peak", 0.0), profit_pct)
+                peak = position["peak"]
+                elapsed = (i - position["entry_i"]) / horizon
+                sd = score * direction   # conviction in the trade's direction
+
+                # breakeven lock once meaningfully in profit
+                if peak >= 0.2 * tp_pct:
+                    be = position["entry"] * (1 + direction * 0.0002)
+                    if (direction == 1 and position["sl"] < be) or \
+                       (direction == -1 and position["sl"] > be):
+                        position["sl"] = be
+
+                if elapsed < 0.5 and profit_pct >= 0.75 * tp_pct:
+                    exit_price, exit_kind = closes[i], "velocity"
+                elif peak >= 0.2 * tp_pct and profit_pct <= peak * 0.5:
+                    exit_price, exit_kind = closes[i], "protect"
+                elif profit_pct < 0 and sd <= -EXTEND_MIN_CONVICTION:
+                    exit_price, exit_kind = closes[i], "flipcut"
+                elif elapsed >= 0.75 and profit_pct <= -(sl_pct / 2):
+                    exit_price, exit_kind = closes[i], "decay-cut"
+                elif elapsed >= 0.5 and profit_pct >= (tp_pct / 2):
+                    exit_price, exit_kind = closes[i], "decay-take"
+                elif i - position["entry_i"] >= position["allowed"]:
+                    if (sd >= EXTEND_MIN_CONVICTION
+                            and position["allowed"] < horizon * MAX_LIFETIME_FACTOR):
+                        position["allowed"] += horizon
+                    else:
+                        exit_price, exit_kind = closes[i], "horizon"
             if exit_price is not None:
                 raw = (exit_price - position["entry"]) / position["entry"] * 100
                 if position["side"] == "short":
@@ -176,7 +206,7 @@ def replay_symbol(candles: list, cfg: dict) -> dict:
             tp = entry * (1 + tp_pct / 100) if side == "long" else entry * (1 - tp_pct / 100)
             key, desc = pilot.setup_key(side, ind)
             position = {"side": side, "entry": entry, "entry_i": i + 1,
-                        "sl": sl, "tp": tp, "allowed": horizon,
+                        "sl": sl, "tp": tp, "allowed": horizon, "peak": 0.0,
                         "setup_key": key, "setup_desc": desc}
 
     return {"opinions": opinions, "samples": samples, "trades": trades}
