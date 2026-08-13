@@ -32,6 +32,26 @@ DEFAULTS = {
 FLIP_DELTA = 0.30             # ...unless the score moves this much or flips sign
 MIN_BARS = 60
 
+# ── Strategy 2: trend-filtered RSI pullback (Elder) ──
+# Buy a hard RSI dip while the trend is clearly up; short a hard RSI spike
+# while the trend is clearly down. Counter-momentum entry, with the tide.
+PULLBACK_RSI_LONG = 38        # RSI at/below this in an uptrend = a dip worth buying
+PULLBACK_RSI_SHORT = 62       # RSI at/above this in a downtrend = a spike worth shorting
+PULLBACK_MIN_TREND = 0.02     # EMA spread % that counts as a clear trend
+
+
+def pullback_score(spread_pct: float, rsi14: float) -> float:
+    """Score in [-1, 1]: deeper dips in stronger trends score higher."""
+    if spread_pct >= PULLBACK_MIN_TREND and rsi14 <= PULLBACK_RSI_LONG:
+        mag = (0.45 + (PULLBACK_RSI_LONG - rsi14) * 0.025
+               + min(0.15, spread_pct / 0.10 * 0.15))
+        return round(min(1.0, mag), 2)
+    if spread_pct <= -PULLBACK_MIN_TREND and rsi14 >= PULLBACK_RSI_SHORT:
+        mag = (0.45 + (rsi14 - PULLBACK_RSI_SHORT) * 0.025
+               + min(0.15, -spread_pct / 0.10 * 0.15))
+        return round(-min(1.0, mag), 2)
+    return 0.0
+
 
 def _utc_now() -> datetime.datetime:
     return datetime.datetime.now(datetime.timezone.utc)
@@ -252,6 +272,48 @@ class TrendAnalyzer:
         return {"id": signal_id, "symbol": symbol, "score": score,
                 "summary": result["summary"],
                 "indicators": result["indicators"]}
+
+    def maybe_emit_pullback(self, symbol: str) -> dict | None:
+        """Strategy 2's voice: emit a pullback signal when a clear trend
+        meets a hard RSI dip/spike. Shares the blend strategy's cooldown
+        (both write kind='technical'), so the two strategies take turns
+        rather than talking over each other."""
+        cfg = self._settings()
+        closes = self._closes(symbol)
+        if len(closes) < MIN_BARS:
+            return None
+        result = analyze_closes(closes, cfg)
+        ind = result["indicators"]
+        score = pullback_score(float(ind["ema_spread_pct"]), float(ind["rsi14"]))
+        if abs(score) < cfg["min_opinion"]:
+            return None
+
+        cooldown_start = _utc_now() - datetime.timedelta(minutes=cfg["cooldown_minutes"])
+        recent = self._supabase.select(
+            "signals",
+            {"kind": "technical",
+             "instruments": "cs.{%s}" % symbol,
+             "at": f"gte.{cooldown_start.isoformat()}"},
+            "id", limit=1) or []
+        if recent:
+            return None
+
+        summary = (f"pullback: {'up' if score > 0 else 'down'}trend "
+                   f"(EMA spread {float(ind['ema_spread_pct']):+.3f}%) with RSI "
+                   f"{float(ind['rsi14']):.0f} — {'buying the dip' if score > 0 else 'shorting the spike'}")
+        inserted = self._supabase.insert("signals", {
+            "source": "pullback",
+            "kind": "technical",
+            "headline": f"{symbol} {summary}",
+            "instruments": [symbol],
+            "score": score,
+            "horizon_minutes": int(cfg["horizon_minutes"]),
+            "raw": ind,
+        })
+        print(f"  signal (pullback): {symbol} {summary}")
+        signal_id = inserted[0].get("id") if isinstance(inserted, list) and inserted else None
+        return {"id": signal_id, "symbol": symbol, "score": score,
+                "summary": summary, "indicators": ind}
 
     # Self-calibration bounds: confidence is earned and lost in small steps.
     SELF_TUNE_MIN_GRADED = 10

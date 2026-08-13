@@ -32,6 +32,7 @@ on authority — not even the classics. Sources are the public trading canon
 | Double tops/bottoms mark reversals | Murphy ch. 5 | swing-point detector on 15m bars |
 | Volume confirms breakouts | Wyckoff, Murphy | tick_volume ratio vs 20-bar average on breakout bars |
 | RSI divergence precedes turns | Wilder, Murphy | price high vs RSI high comparison at swing points |
+| ~~Buy dips in uptrends (trend-filtered RSI pullback)~~ **implemented 2026-08-13** | Elder | Strategy 2: `pullback_score` in analysis.py, modeled in the sim |
 | Time-of-day edge (open drive, lunch chop, close push) | session-structure canon | hour-of-day gate learned per setup |
 | Risk a fixed fraction of equity, not fixed lots | Van Tharp position sizing | size from equity × risk% ÷ stop distance |
 

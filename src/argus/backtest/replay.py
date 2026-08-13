@@ -178,15 +178,26 @@ def replay_symbol(candles: list, cfg: dict) -> dict:
                 })
                 position = None
 
+        # Strategy 2 (parity with live): trend-filtered RSI pullback speaks
+        # when the blend is silent, sharing the same cooldown.
+        from ..analysis import pullback_score
+        ind_now = result["indicators"]
+        pb_score = pullback_score(float(ind_now["ema_spread_pct"]),
+                                  float(ind_now["rsi14"]))
         if abs(score) < min_opinion:
-            continue
-
-        # ── cooldown / flip, as maybe_emit does ──
-        if last_emit_i is not None and i - last_emit_i < cooldown:
-            flipped = (last_score > 0) != (score > 0)
-            if not flipped and abs(score - last_score) < 0.30:
+            if abs(pb_score) < min_opinion:
                 continue
-        last_emit_i, last_score = i, score
+            if last_emit_i is not None and i - last_emit_i < cooldown:
+                continue
+            score = pb_score   # the pullback becomes this bar's signal
+            last_emit_i, last_score = i, score
+        else:
+            # ── cooldown / flip, as maybe_emit does ──
+            if last_emit_i is not None and i - last_emit_i < cooldown:
+                flipped = (last_score > 0) != (score > 0)
+                if not flipped and abs(score - last_score) < 0.30:
+                    continue
+            last_emit_i, last_score = i, score
 
         # grade the opinion against the actual forward return
         exit_i = min(i + horizon, len(closes) - 1)

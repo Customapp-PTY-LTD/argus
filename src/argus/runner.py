@@ -693,6 +693,10 @@ class Runner:
                             emitted = self._analyzer.maybe_emit(symbol)
                             if emitted and self._broker is not None:
                                 await self._try_pilot(rules, emitted)
+                            # Strategy 2: trend-filtered RSI pullback
+                            pb = self._analyzer.maybe_emit_pullback(symbol)
+                            if pb and self._broker is not None:
+                                await self._try_pilot(rules, pb)
                     # Standing-conviction retry: a failed attempt (broker
                     # closed, timeout) must not wait out the signal cooldown
                     # while conviction stays above the bar. Every 15 min,
