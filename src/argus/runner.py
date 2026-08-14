@@ -267,11 +267,11 @@ class Runner:
             # Velocity take (from the human's graded instinct, 2026-08-12):
             # target-pace profit arriving in under half the horizon is a
             # gift — bank it rather than hold for the last quarter.
-            if elapsed_frac < 0.5 and profit_pct >= 0.75 * tp_pct:
+            if elapsed_frac < 0.5 and profit_pct >= 0.50 * tp_pct:
                 verdict = (f"velocity take: {profit_pct:+.3f}% "
-                           f"(≥75% of target) in only {elapsed_frac:.0%} of "
+                           f"(≥50% of target) in only {elapsed_frac:.0%} of "
                            f"the horizon — profit-to-time too good to hold")
-            elif peak >= self.PROTECT_TRIGGER * tp_pct and profit_pct <= peak * 0.5:
+            elif peak >= self.PROTECT_TRIGGER * tp_pct and profit_pct <= peak * 0.65:
                 verdict = (f"profit protect: peaked {peak:+.3f}%, now "
                            f"{profit_pct:+.3f}% — banking it before the "
                            f"round-trip")

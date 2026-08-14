@@ -150,9 +150,9 @@ def replay_symbol(candles: list, cfg: dict) -> dict:
                        (direction == -1 and position["sl"] > be):
                         position["sl"] = be
 
-                if elapsed < 0.5 and profit_pct >= 0.75 * tp_pct:
+                if elapsed < 0.5 and profit_pct >= 0.50 * tp_pct:
                     exit_price, exit_kind = closes[i], "velocity"
-                elif peak >= 0.2 * tp_pct and profit_pct <= peak * 0.5:
+                elif peak >= 0.2 * tp_pct and profit_pct <= peak * 0.65:
                     exit_price, exit_kind = closes[i], "protect"
                 elif profit_pct < 0 and sd <= -EXTEND_MIN_CONVICTION:
                     exit_price, exit_kind = closes[i], "flipcut"
