@@ -21,6 +21,11 @@ from .trading import derive_exits
 PLAYBOOK_MIN_TRADES = 5      # a setup earns a verdict only after this many
 PLAYBOOK_MAX_WIN_RATE = 0.35  # below this (and net-negative) it's refused
 
+# Scout tier (learn mode): signals below the money bar but above this
+# still trade — at minimum size. Volume for the learning machine at
+# tuition prices; full exposure stays reserved for validated conviction.
+SCOUT_MIN_SCORE = 0.35
+
 
 def _utc_now() -> str:
     return datetime.datetime.now(datetime.timezone.utc).isoformat()
@@ -172,8 +177,13 @@ async def consider(broker, supabase, rules: dict, signal: dict) -> bool:
 
     score = float(signal["score"])
     min_score = float(rules.get("pilot_min_score") or 0.5)
+    scout = False
     if abs(score) < min_score:
-        return False
+        if ((rules.get("guard_mode") or "learn") == "learn"
+                and abs(score) >= SCOUT_MIN_SCORE):
+            scout = True   # trades, but at minimum size
+        else:
+            return False
 
     symbol = signal["symbol"]
     instruments = rules.get("instruments") or []
@@ -239,7 +249,7 @@ async def consider(broker, supabase, rules: dict, signal: dict) -> bool:
 
     spec = await broker.symbol_spec(symbol)
     lots = sized_lots(spec, rules)
-    if probation:
+    if probation or scout:
         lots = float(spec.get("minVolume") or 0.01)
     digits = int(spec.get("digits", 2))
 
@@ -256,8 +266,10 @@ async def consider(broker, supabase, rules: dict, signal: dict) -> bool:
     position = await broker.get_position(position_id)
     entry = position.get("openPrice")
 
-    reason = (f"PILOT{' (probation: banned setup, minimum size — testing its own ban)' if probation else ''}: "
-              f"{signal['summary']} (score {score:+.2f})")
+    tier = ('' if not (probation or scout) else
+            ' (probation: banned setup, minimum size — testing its own ban)' if probation
+            else ' (scout: below the money bar, minimum size — learning volume)')
+    reason = f"PILOT{tier}: {signal['summary']} (score {score:+.2f})"
     supabase.insert("decisions", {
         "instrument": symbol,
         "action": "open-long" if side == "long" else "open-short",
