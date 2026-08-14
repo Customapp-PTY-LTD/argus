@@ -168,3 +168,8 @@ Every meaningful decision, newest first. Format: date, decision, reasoning, alte
 
 - **Decision:** (1) Adoption swap within the validated channel: sweep rank #9 (1h bars, 240m horizon, thr 0.65, structure-heavy weights; OOS 1403 trades, 59.5% wins, +26.1%) replaces rank #1 (720m, +32.3%) - the user trades ~6 points of simulated net for 3x cycling; max hold 8h at the 2x cap. (2) Profit rules tightened IN BOT AND SIM (parity kept): velocity take now banks at 50% of target (was 75%) inside half the horizon; profit-protect closes after giving back 35% of peak (was 50%).
 - **Why:** "get profit get out" - the user's graded close-reasons show profit-for-time exits scoring well, and the exit-rule scoreboard will now grade the tightened constants against reality. Saturday re-validates the whole machine as one.
+
+## 2026-08-15 - Scout starvation and marathon holds: both root-caused and fixed
+
+- **What failed:** 2026-08-14 delivered 2 trades (target ~15), 0 scouts, both held 8.1h. (1) The standing-conviction pass - the primary trade trigger - still gated at the 0.65 money bar, so scout-band signals were never retried; scouts could only fire on rare fresh emissions. (2) Conviction extensions let 4h-horizon trades ride to the 2x cap = the 8h marathons the user has rejected all week.
+- **Fixes:** standing pass now gates at the scout band (0.35) in learn mode, with tier sizing deciding 1x vs 10x as designed; MAX_LIFETIME_FACTOR 2.0 -> 1.0 in bot AND sim - the horizon is final, max hold is 4h, extensions are dead. Saturday's ritual re-validates the machine with both changes modeled.

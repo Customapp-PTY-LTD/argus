@@ -178,7 +178,7 @@ class Runner:
     # The horizon is an estimate, not a guillotine: at expiry the bot may
     # extend a trade while its live conviction still backs the direction.
     EXTEND_MIN_CONVICTION = 0.30   # |brain score| in trade direction to extend
-    MAX_LIFETIME_FACTOR = 2.0      # hard cap: no trade outlives 2× its horizon
+    MAX_LIFETIME_FACTOR = 1.0      # extensions OFF: the horizon is final (user, 2026-08-15)
     # Profit protection arms once a trade peaks past this fraction of its
     # target. 0.40 proved too loose — a +0.38% swell (+$50 at 10×) walked
     # away un-banked on 2026-08-11. At 0.20 (0.3% of price on a 1.5%
@@ -366,7 +366,12 @@ class Runner:
                 pass
 
     async def _standing_conviction_pass(self, rules: dict) -> None:
+        # In learn mode the retry gate opens down to the SCOUT band — this
+        # pass is the main trade trigger, and filtering it at the money bar
+        # starved the scout tier of its volume (0 scouts on 2026-08-14).
         min_score = float(rules.get("pilot_min_score") or 0.5)
+        if (rules.get("guard_mode") or "learn") == "learn":
+            min_score = min(min_score, pilot.SCOUT_MIN_SCORE)
         open_rows = self._supabase.select(
             "trades", {"closed_at": None, "origin": "bot"}, "instrument") or []
         held = {r["instrument"] for r in open_rows}

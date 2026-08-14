@@ -26,7 +26,7 @@ from ..storage.supabase_client import SupabaseClient
 
 SPREAD_ROUND_TRIP_PCT = 0.010   # flat cost assumption per trade, in percent
 EXTEND_MIN_CONVICTION = 0.30    # mirror of the live trade manager
-MAX_LIFETIME_FACTOR = 2.0       # kept in lockstep with runner
+MAX_LIFETIME_FACTOR = 1.0       # kept in lockstep with runner: extensions off
 THRESHOLD_BUCKETS = [0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70]
 LEARN_FLOOR = 0.10
 
