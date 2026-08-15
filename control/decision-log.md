@@ -173,3 +173,8 @@ Every meaningful decision, newest first. Format: date, decision, reasoning, alte
 
 - **What failed:** 2026-08-14 delivered 2 trades (target ~15), 0 scouts, both held 8.1h. (1) The standing-conviction pass - the primary trade trigger - still gated at the 0.65 money bar, so scout-band signals were never retried; scouts could only fire on rare fresh emissions. (2) Conviction extensions let 4h-horizon trades ride to the 2x cap = the 8h marathons the user has rejected all week.
 - **Fixes:** standing pass now gates at the scout band (0.35) in learn mode, with tier sizing deciding 1x vs 10x as designed; MAX_LIFETIME_FACTOR 2.0 -> 1.0 in bot AND sim - the horizon is final, max hold is 4h, extensions are dead. Saturday's ritual re-validates the machine with both changes modeled.
+
+## 2026-08-15 - Point-based exits: the user's own scalping scale
+
+- **Decision:** Per-instrument point targets replace percent exits for entries (risk_settings.point_exits): US500m tp 2.0 / sl 3.0 pts; US30m and USTECm tp 18 / sl 27 pts - "small profit that adds up", the user's lived 15-20 point scale. All exit-management thresholds (velocity take, protect trigger, decay rules) now derive from each trade's ACTUAL exit distances, so the rules scale correctly to the new tiny targets.
+- **Honest note:** these targets are a user override outside sweep validation (spread is 15-30% of such targets - the graded exit-rule scoreboard and the Edge tile will show quickly whether skims this thin clear costs). The sim continues to search exit geometry generally; if the points prove out live, a point-mode sweep follows.

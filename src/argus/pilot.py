@@ -51,6 +51,20 @@ def log_skip_once(supabase, instrument: str, detail: str, signal_id=None,
     supabase.insert("decisions", row)
 
 
+def exits_for(rules: dict, symbol: str, side: str, price: float,
+              digits: int) -> tuple:
+    """Exit prices: point-based per instrument when configured (the user's
+    scalping scale — S&P ~2pts, Dow/Nasdaq ~18pts), percent fallback."""
+    pe = (rules.get("point_exits") or {}).get(symbol)
+    if pe and pe.get("tp") and pe.get("sl"):
+        d = 1 if side == "long" else -1
+        return (round(price - d * float(pe["sl"]), digits),
+                round(price + d * float(pe["tp"]), digits))
+    return derive_exits(side, price,
+                        float(rules.get("default_sl_pct") or 0.5),
+                        float(rules.get("default_tp_pct") or 0.75), digits)
+
+
 def sized_lots(spec: dict, rules: dict) -> float:
     """Broker minimum volume scaled by the exposure multiplier
     (risk_settings.lot_multiplier), snapped to the volume step."""
@@ -123,11 +137,7 @@ async def execute_override(broker, supabase, rules: dict, instrument: str,
     digits = int(spec.get("digits", 2))
     quote = await broker.price(instrument)
     market_price = float(quote["ask"] if side == "long" else quote["bid"])
-    stop_loss, take_profit = derive_exits(
-        side, market_price,
-        float(rules.get("default_sl_pct") or 0.5),
-        float(rules.get("default_tp_pct") or 0.75),
-        digits)
+    stop_loss, take_profit = exits_for(rules, instrument, side, market_price, digits)
 
     result = await broker.market_order(instrument, side, lots, stop_loss, take_profit)
     position_id = str(result.get("positionId") or result.get("orderId"))
@@ -255,11 +265,7 @@ async def consider(broker, supabase, rules: dict, signal: dict) -> bool:
 
     quote = await broker.price(symbol)
     market_price = float(quote["ask"] if side == "long" else quote["bid"])
-    stop_loss, take_profit = derive_exits(
-        side, market_price,
-        float(rules.get("default_sl_pct") or 0.5),
-        float(rules.get("default_tp_pct") or 0.75),
-        digits)
+    stop_loss, take_profit = exits_for(rules, symbol, side, market_price, digits)
 
     result = await broker.market_order(symbol, side, lots, stop_loss, take_profit)
     position_id = str(result.get("positionId") or result.get("orderId"))

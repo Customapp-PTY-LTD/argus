@@ -200,7 +200,7 @@ class Runner:
         rows = self._supabase.select(
             "trades",
             {"closed_at": None, "origin": "bot"},
-            "ref,instrument,side,entry,opened_at,peak_pct") or []
+            "ref,instrument,side,entry,opened_at,peak_pct,sl,tp") or []
         if not rows:
             return
 
@@ -229,6 +229,11 @@ class Runner:
             current = float(position.get("currentPrice") or entry)
             direction = 1 if row["side"] == "long" else -1
             profit_pct = (current - entry) / entry * 100 * direction
+            # Rule thresholds scale to THIS trade's actual exits (point-based
+            # targets make the global percents wrong by 20-30x on the S&P).
+            row_tp, row_sl = row.get("tp"), row.get("sl")
+            tp_pct_r = (abs(float(row_tp) - entry) / entry * 100) if row_tp else tp_pct
+            sl_pct_r = (abs(float(row_sl) - entry) / entry * 100) if row_sl else sl_pct
             conviction = brain_scores.get(row["instrument"])
             direction_score = (conviction or 0) * direction
 
@@ -241,7 +246,7 @@ class Runner:
             # Breakeven lock (broker-side): once meaningfully in profit,
             # the stop moves to entry — a winner can no longer become a
             # loser even if the bot itself goes dark.
-            if peak >= self.PROTECT_TRIGGER * tp_pct:
+            if peak >= self.PROTECT_TRIGGER * tp_pct_r:
                 be = round(entry * (1 + direction * 0.0002), 2)
                 cur_sl = position.get("stopLoss")
                 needs_lock = (cur_sl is None
@@ -267,11 +272,11 @@ class Runner:
             # Velocity take (from the human's graded instinct, 2026-08-12):
             # target-pace profit arriving in under half the horizon is a
             # gift — bank it rather than hold for the last quarter.
-            if elapsed_frac < 0.5 and profit_pct >= 0.50 * tp_pct:
+            if elapsed_frac < 0.5 and profit_pct >= 0.50 * tp_pct_r:
                 verdict = (f"velocity take: {profit_pct:+.3f}% "
                            f"(≥50% of target) in only {elapsed_frac:.0%} of "
                            f"the horizon — profit-to-time too good to hold")
-            elif peak >= self.PROTECT_TRIGGER * tp_pct and profit_pct <= peak * 0.65:
+            elif peak >= self.PROTECT_TRIGGER * tp_pct_r and profit_pct <= peak * 0.65:
                 verdict = (f"profit protect: peaked {peak:+.3f}%, now "
                            f"{profit_pct:+.3f}% — banking it before the "
                            f"round-trip")
@@ -304,10 +309,10 @@ class Runner:
                     continue
                 verdict = (f"horizon expired ({horizon_min}m) at {profit_pct:+.3f}%, "
                            f"conviction faded ({(conviction or 0):+.2f})")
-            elif elapsed_frac >= 0.75 and profit_pct <= -(sl_pct / 2):
+            elif elapsed_frac >= 0.75 and profit_pct <= -(sl_pct_r / 2):
                 verdict = (f"time-decay cut: {elapsed_frac:.0%} of horizon gone, "
                            f"{profit_pct:+.3f}% ≤ half the stop")
-            elif elapsed_frac >= 0.5 and profit_pct >= (tp_pct / 2):
+            elif elapsed_frac >= 0.5 and profit_pct >= (tp_pct_r / 2):
                 verdict = (f"time-decay take: {elapsed_frac:.0%} of horizon gone, "
                            f"{profit_pct:+.3f}% ≥ half the target")
             if not verdict:
