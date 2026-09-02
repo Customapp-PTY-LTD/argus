@@ -4,6 +4,14 @@ Every meaningful decision, newest first. Format: date, decision, reasoning, alte
 
 ---
 
+## 2026-09-02 - The Day Target: a won day stays won
+
+- **Decision:** `risk_settings.daily_target` (dollars, editable from the portal's risk panel, `0` = off). When the day's P&L reaches it, the Day Guard closes argus's own open positions, banks the day, and opens no new trade until 00:00 UTC. The beacon reads `scheduled` while banked.
+- **Applies in both guard modes.** The loss side is lenient in `learn` (a catastrophic floor with a 2h cooldown, because losses are tuition) - the profit side is not. Giving a reached target back teaches nothing worth learning.
+- **The lock lives in the DB** (`risk_settings.day_banked_on`), not in the runner's memory: launchd respawns the runner constantly, and an in-memory lock would be forgotten on the next crash - exactly how `_day_locked` behaves for the `prove`-mode loss guard today. It clears itself when the UTC date rolls.
+- **Raising the target mid-session does not reopen the day** on its own - the lock has to be cleared. The risk panel shows "Target hit - banked for today" with a **Resume trading today** link that does it.
+- **Alternatives considered:** recomputing the lock from equity each cycle (stateless, but re-trips and re-logs on every restart); a 2h cooldown like the learn-mode loss floor (defeats the point - the target is a stopping point, not a pause).
+
 ## 2026-08-06 - PAPER PILOT: deliberate Stage-3-gate override — the bot may trade its signals
 
 - **Decision (user's explicit call):** the bot now opens DEMO trades from its own technical signals, ahead of any backtest. Only strong opinions trade (|score| ≥ 0.5), minimum volume, broker-side SL/TP from the risk profile, one pilot position per instrument, instrument allow-list and max-positions guardrails intact, kill switch stops it. Every pilot trade carries its signal reasoning (`PILOT: ...`) and links to the signal row.

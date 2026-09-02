@@ -20,6 +20,18 @@
                             <label class="form-label" for="agMaxDailyLoss">Max daily loss (%)</label>
                             <input type="number" class="form-control" id="agMaxDailyLoss" min="0.5" max="10" step="0.5" required>
                         </div>
+                        <div class="col-6 ag-field">
+                            <label class="form-label" for="agDailyTarget">Daily profit target ($) <i class="fas fa-circle-question ag-help" role="button" aria-label="What is this?"></i></label>
+                            <input type="number" class="form-control" id="agDailyTarget" min="0" max="10000" step="5" required>
+                            <div class="ag-field-help" hidden>The day's stopping point. When the day's P&amp;L reaches
+                            this many dollars, argus closes its own open positions and <strong>stops trading until
+                            00:00 UTC</strong> — a won day stays won. <strong>0 turns it off.</strong> This one
+                            applies in both guard modes; the loss guard's learn-mode leniency does not extend to
+                            giving a target back.</div>
+                        </div>
+                        <div class="col-6 d-flex align-items-end">
+                            <div id="agDayBanked" class="ag-settings-note" hidden></div>
+                        </div>
                         <div class="col-6">
                             <label class="form-label" for="agMaxPositions">Max open positions</label>
                             <input type="number" class="form-control" id="agMaxPositions" min="1" max="10" step="1" required>

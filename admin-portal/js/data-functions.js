@@ -111,6 +111,7 @@ var _dataFunctions = function () {
         riskDefaults: {
             riskPerTradePct: 1.0,
             maxDailyLossPct: 3.0,
+            dailyTarget: 0,
             maxOpenPositions: 3,
             sentimentThreshold: 0.45,
             instruments: ['EURUSD', 'GBPUSD', 'USDJPY', 'XAUUSD'],
@@ -517,6 +518,8 @@ var _dataFunctions = function () {
                     return {
                         riskPerTradePct: Number(data.risk_per_trade_pct),
                         maxDailyLossPct: Number(data.max_daily_loss_pct),
+                        dailyTarget: Number(data.daily_target ?? 0),
+                        dayBankedOn: data.day_banked_on || null,
                         maxOpenPositions: data.max_open_positions,
                         sentimentThreshold: Number(data.sentiment_threshold),
                         defaultSlPct: Number(data.default_sl_pct ?? 0.5),
@@ -555,6 +558,7 @@ var _dataFunctions = function () {
                     .update({
                         risk_per_trade_pct: settings.riskPerTradePct,
                         max_daily_loss_pct: settings.maxDailyLossPct,
+                        daily_target: settings.dailyTarget,
                         max_open_positions: settings.maxOpenPositions,
                         sentiment_threshold: settings.sentimentThreshold,
                         default_sl_pct: settings.defaultSlPct,
@@ -578,6 +582,17 @@ var _dataFunctions = function () {
             } catch (e) {
                 return { success: false, error: e.message };
             }
+        },
+
+        /** Clears the day-target lock so the bot trades again today —
+         *  for when the target is raised mid-session. */
+        resumeTradingToday: async function () {
+            if (!this.isLive()) return { success: false, error: 'no backend' };
+            const { error } = await this.getSupabase()
+                .from('risk_settings')
+                .update({ day_banked_on: null, updated_at: new Date().toISOString() })
+                .eq('id', 1);
+            return error ? { success: false, error: error.message } : { success: true };
         },
 
         // ── Shared formatting helpers ───────────────────────────────────

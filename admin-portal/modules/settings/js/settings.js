@@ -38,6 +38,7 @@ function fillRiskForm(s) {
     };
     set('agRiskPerTrade', s.riskPerTradePct);
     set('agMaxDailyLoss', s.maxDailyLossPct);
+    set('agDailyTarget', s.dailyTarget ?? 0);
     set('agMaxPositions', s.maxOpenPositions);
     set('agSentimentThreshold', s.sentimentThreshold);
     set('agDefaultSl', s.defaultSlPct);
@@ -48,6 +49,8 @@ function fillRiskForm(s) {
     if (pilotEl) pilotEl.checked = !!s.pilotEnabled;
     set('agWindowStart', s.tradingWindow.start);
     set('agWindowEnd', s.tradingWindow.end);
+
+    renderDayBanked(s);
 
     const checksEl = document.getElementById('agInstrumentChecks');
     if (checksEl) {
@@ -60,6 +63,31 @@ function fillRiskForm(s) {
     }
 }
 
+/** Today's target already hit? Say so, and offer the way back in — raising
+ *  the target alone won't reopen the day, the lock has to be cleared. */
+function renderDayBanked(s) {
+    const el = document.getElementById('agDayBanked');
+    if (!el) return;
+    const today = new Date().toISOString().slice(0, 10);
+    if (s.dayBankedOn !== today) {
+        el.hidden = true;
+        el.innerHTML = '';
+        return;
+    }
+    el.hidden = false;
+    el.innerHTML = '<span class="text-success">Target hit — banked for today.</span> '
+        + '<button type="button" class="btn btn-link btn-sm p-0 align-baseline" id="agResumeToday">Resume trading today</button>';
+    document.getElementById('agResumeToday').addEventListener('click', async () => {
+        const result = await dataFunctions.resumeTradingToday();
+        if (result.success) {
+            fillRiskForm(await dataFunctions.getRiskSettings());
+            flashSaveNote('day reopened — argus trades again');
+        } else {
+            flashSaveNote('resume failed: ' + result.error);
+        }
+    });
+}
+
 async function onRiskFormSubmit(e) {
     e.preventDefault();
 
@@ -67,6 +95,7 @@ async function onRiskFormSubmit(e) {
     const settings = {
         riskPerTradePct: num('agRiskPerTrade'),
         maxDailyLossPct: num('agMaxDailyLoss'),
+        dailyTarget: num('agDailyTarget'),
         maxOpenPositions: parseInt(document.getElementById('agMaxPositions').value, 10),
         sentimentThreshold: num('agSentimentThreshold'),
         defaultSlPct: num('agDefaultSl'),

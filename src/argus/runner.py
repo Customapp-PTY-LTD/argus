@@ -94,6 +94,13 @@ class Runner:
             if (start and now_dt < start) or (end and now_dt > end):
                 state = "scheduled"
                 rules["_schedule_off"] = True
+            # Day banked: the daily target was hit, so the beacon reads
+            # "scheduled" for the rest of the UTC day (open positions are
+            # still managed — the guard closed the bot's own already).
+            if (state == "running" and str(rules.get("day_banked_on") or "")
+                    == now_dt.date().isoformat()):
+                state = "scheduled"
+                rules["_schedule_off"] = True
             # "Only during the open": US cash session, DST-aware.
             if state == "running" and rules.get("session_only"):
                 import zoneinfo
@@ -579,6 +586,12 @@ class Runner:
         if mode == "prove" and getattr(self, "_day_locked", None) == today:
             rules["_schedule_off"] = True
             return
+        # A banked day stays banked until 00:00 UTC. This one lives in the
+        # DB, not in memory: the runner respawns often, and a target hit
+        # must not be forgotten by a restart.
+        if str(rules.get("day_banked_on") or "") == today.isoformat():
+            rules["_schedule_off"] = True
+            return
         day_start = f"{today.isoformat()}T00:00:00+00:00"
         first = self._supabase.select("account_snapshots",
             {"at": f"gte.{day_start}"}, "equity", order="at.asc", limit=1) or []
@@ -592,8 +605,15 @@ class Runner:
         day_peak = float(peak[0]["equity"]) - base
 
         max_loss = float(rules.get("max_daily_loss") or 0)
+        target = float(rules.get("daily_target") or 0)
         tripped = None
-        if mode == "learn":
+        banked = False
+        if target and day_pnl >= target:
+            # The target outranks the mode. Ahead is ahead — take it.
+            tripped = (f"daily target: day P&L {day_pnl:+.2f} reached "
+                       f"+{target:.0f} — banking the day")
+            banked = True
+        elif mode == "learn":
             # Tuition is fine; catastrophe is not. 3× the configured loss
             # is the floor, and it costs a cooldown, not the session.
             if max_loss and day_pnl <= -(max_loss * 3):
@@ -630,7 +650,12 @@ class Runner:
                 print(f"  DAY GUARD closed {ref}: {deal.get('profit')}")
             except Exception as e:
                 print(f"  day guard close failed for {ref}: {e}")
-        if mode == "learn":
+        if banked:
+            self._day_locked = today
+            self._supabase.update("risk_settings", {"id": 1},
+                                  {"day_banked_on": today.isoformat()})
+            stand_down = "until 00:00 UTC"
+        elif mode == "learn":
             self._day_lock_until = now_dt + datetime.timedelta(hours=2)
             stand_down = "2 hours"
         else:
