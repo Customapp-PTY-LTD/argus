@@ -21,15 +21,36 @@
                             <input type="number" class="form-control" id="agMaxDailyLoss" min="0.5" max="10" step="0.5" required>
                         </div>
                         <div class="col-6 ag-field">
-                            <label class="form-label" for="agDailyTarget">Daily profit target ($) <i class="fas fa-circle-question ag-help" role="button" aria-label="What is this?"></i></label>
+                            <label class="form-label" for="agDailyTarget">Daily profit target (R) <i class="fas fa-circle-question ag-help" role="button" aria-label="What is this?"></i></label>
                             <input type="number" class="form-control" id="agDailyTarget" min="0" max="10000" step="5" required>
                             <div class="ag-field-help" hidden>The day's stopping point. When the day's P&amp;L reaches
-                            this many dollars, argus closes its own open positions and <strong>stops trading until
+                            this many rand, argus closes its own open positions and <strong>stops trading until
                             00:00 UTC</strong> — a won day stays won. <strong>0 turns it off.</strong> This one
                             applies in both guard modes; the loss guard's learn-mode leniency does not extend to
                             giving a target back.</div>
                         </div>
-                        <div class="col-6 d-flex align-items-end">
+                        <div class="col-6 ag-field">
+                            <label class="form-label" for="agDailyStretch">Stretch above target (R) <i class="fas fa-circle-question ag-help" role="button" aria-label="What is this?"></i></label>
+                            <input type="number" class="form-control" id="agDailyStretch" min="0" max="10000" step="50" required>
+                            <div class="ag-field-help" hidden>The grace band above the target. At the target argus
+                            stops <em>opening</em> trades but lets open winners run; target + stretch is where it
+                            <strong>closes everything</strong>. 0 = hard stop at the target itself.</div>
+                        </div>
+                        <div class="col-6 ag-field">
+                            <label class="form-label" for="agGivebackPct">Give-back allowed (% of target) <i class="fas fa-circle-question ag-help" role="button" aria-label="What is this?"></i></label>
+                            <input type="number" class="form-control" id="agGivebackPct" min="0" max="100" step="5" required>
+                            <div class="ag-field-help" hidden>Once the target has been reached, this is how far the
+                            day may fall back before argus closes and banks. At a R1&nbsp;000 target and 20%, the
+                            floor is +R800. 0 = no give-back guard.</div>
+                        </div>
+                        <div class="col-6 ag-field">
+                            <label class="form-label" for="agLossPct">Loss floor (% of target) <i class="fas fa-circle-question ag-help" role="button" aria-label="What is this?"></i></label>
+                            <input type="number" class="form-control" id="agLossPct" min="0" max="200" step="5" required>
+                            <div class="ag-field-help" hidden>How far <strong>negative</strong> the day may go before
+                            argus closes out and stands down, as a percentage of the target. At a R1&nbsp;000 target
+                            and 50%, it stops at &minus;R500. 0 = no floor.</div>
+                        </div>
+                        <div class="col-12">
                             <div id="agDayBanked" class="ag-settings-note" hidden></div>
                         </div>
                         <div class="col-6">

@@ -4,6 +4,20 @@ Every meaningful decision, newest first. Format: date, decision, reasoning, alte
 
 ---
 
+## 2026-09-07 - Day Target grows bands; new Exness demo (R10k, ZAR)
+
+- **Broker:** Exness deactivated demo `414117435` after ~21 days idle and restoring it did not bring the login back - MetaApi kept failing with `ValidationError: not able to connect to your broker`. Replaced by a fresh demo **`416323833@Exness-MT5Trial14`**, MetaApi account `ee003d70-5789-477f-ad1f-8c6979ba9a81`; the old MetaApi account is undeployed so it stops burning credit. First trades since 2026-08-21 opened the same afternoon.
+- **Currency changed:** the new demo is **10,000 ZAR**, not $100k USD paper. Every risk number in `risk_settings` was tuned against the old balance and is now denominated in rand - `_day_guard` reads `account_information()["equity"]`, so the day bands are in whatever the account is.
+- **Day policy, all four numbers variable** (user's call, 2026-09-07), every band relative to `daily_target`:
+  - `daily_target` **R1 000** - SOFT stop: stop opening trades, let open winners run.
+  - `daily_target_stretch` **R500** - target + stretch (**R1 500**) hard-closes and banks.
+  - `target_giveback_pct` **20%** - once the target was reached, decaying to **+R800** closes and banks. A reached goal must not evaporate.
+  - `target_loss_pct` **50%** - the day closes out and stands down at **-R500**.
+- **`day_soft_on`** records "target reached today" - it arms the give-back band and keeps new entries off across a runner restart, and clears at the UTC roll like `day_banked_on`. Banking clears it.
+- **The loss floor outranks learn-mode leniency.** `learn` is lenient about losses because they are tuition, but an explicit day floor is an instruction, not tuition.
+- **Known conflict:** `max_daily_loss` is still **150**, a leftover USD figure. In `learn` mode its catastrophic floor (3x = -R450) trips *before* the new -R500 day floor, costing a 2h cooldown first. Needs resizing for a R10k rand account.
+- **Log rotation hazard (learned the hard way):** `logs/` sits under `~/Desktop`, which is TCC-protected. The runner's log file carries a `com.apple.macl` grant; **creating a new file loses it** and launchd then dies at `EX_CONFIG` before exec, writing nothing at all - which reads exactly like a hang. Truncate in place (`: > file`), never recreate.
+
 ## 2026-09-02 - The Day Target: a won day stays won
 
 - **Decision:** `risk_settings.daily_target` (dollars, editable from the portal's risk panel, `0` = off). When the day's P&L reaches it, the Day Guard closes argus's own open positions, banks the day, and opens no new trade until 00:00 UTC. The beacon reads `scheduled` while banked.

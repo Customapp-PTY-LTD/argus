@@ -94,11 +94,13 @@ class Runner:
             if (start and now_dt < start) or (end and now_dt > end):
                 state = "scheduled"
                 rules["_schedule_off"] = True
-            # Day banked: the daily target was hit, so the beacon reads
-            # "scheduled" for the rest of the UTC day (open positions are
-            # still managed — the guard closed the bot's own already).
-            if (state == "running" and str(rules.get("day_banked_on") or "")
-                    == now_dt.date().isoformat()):
+            # Day banked (hard close) or the target merely reached (soft
+            # stop): either way no NEW trade opens, so the beacon reads
+            # "scheduled" for the rest of the UTC day. Open positions are
+            # still managed — that is the whole point of the soft stop.
+            if state == "running" and now_dt.date().isoformat() in (
+                    str(rules.get("day_banked_on") or ""),
+                    str(rules.get("day_soft_on") or "")):
                 state = "scheduled"
                 rules["_schedule_off"] = True
             # "Only during the open": US cash session, DST-aware.
@@ -606,13 +608,53 @@ class Runner:
 
         max_loss = float(rules.get("max_daily_loss") or 0)
         target = float(rules.get("daily_target") or 0)
+        stretch = float(rules.get("daily_target_stretch") or 0)
+        giveback = float(rules.get("target_giveback_pct") or 0)
+        loss_pct = float(rules.get("target_loss_pct") or 0)
+        # "The target was reached today" — arms the give-back band and keeps
+        # new entries off, DB-backed so a restart can't forget it.
+        reached = str(rules.get("day_soft_on") or "") == today.isoformat()
+        if reached:
+            rules["_schedule_off"] = True
+        hard = target + stretch          # close everything here
+        floor = target * (1 - giveback / 100)   # ...or here, once reached
+        stop = -(target * loss_pct / 100)       # ...or here, on the way down
+
         tripped = None
         banked = False
-        if target and day_pnl >= target:
-            # The target outranks the mode. Ahead is ahead — take it.
-            tripped = (f"daily target: day P&L {day_pnl:+.2f} reached "
-                       f"+{target:.0f} — banking the day")
+        if target and day_pnl >= hard:
+            tripped = (f"daily target{' + stretch' if stretch else ''}: day "
+                       f"P&L {day_pnl:+.2f} reached +{hard:.0f} — "
+                       f"banking the day")
             banked = True
+        elif target and giveback and reached and day_pnl <= floor:
+            tripped = (f"target give-back: reached +{target:.0f} today, "
+                       f"decayed to {day_pnl:+.2f} — {giveback:.0f}% is all "
+                       f"the day is allowed to hand back")
+            banked = True
+        elif target and loss_pct and day_pnl <= stop:
+            tripped = (f"day loss floor: day P&L {day_pnl:+.2f} breached "
+                       f"{stop:+.0f} ({loss_pct:.0f}% of the +{target:.0f} "
+                       f"target) — standing down")
+            banked = True
+        elif target and stretch and day_pnl >= target:
+            # Goal met, stretch band open: stop opening new trades and let
+            # the open winners run for the extra. Not banked — the hard
+            # close, the give-back and the floor all still apply.
+            rules["_schedule_off"] = True
+            if not reached:
+                self._supabase.update("risk_settings", {"id": 1},
+                                      {"day_soft_on": today.isoformat()})
+                self._supabase.insert("decisions", {
+                    "instrument": "ALL", "action": "hold",
+                    "detail": (f"DAY TARGET reached: day P&L {day_pnl:+.2f} "
+                               f"hit +{target:.0f}. No new entries; open "
+                               f"trades run for the +{stretch:.0f} stretch "
+                               f"(hard close +{hard:.0f}, give-back floor "
+                               f"+{floor:.0f}).")})
+                print(f"  DAY TARGET reached at {day_pnl:+.2f} — no new "
+                      f"entries, coasting to +{hard:.0f}")
+            return
         elif mode == "learn":
             # Tuition is fine; catastrophe is not. 3× the configured loss
             # is the floor, and it costs a cooldown, not the session.
@@ -653,7 +695,8 @@ class Runner:
         if banked:
             self._day_locked = today
             self._supabase.update("risk_settings", {"id": 1},
-                                  {"day_banked_on": today.isoformat()})
+                                  {"day_banked_on": today.isoformat(),
+                                   "day_soft_on": None})
             stand_down = "until 00:00 UTC"
         elif mode == "learn":
             self._day_lock_until = now_dt + datetime.timedelta(hours=2)

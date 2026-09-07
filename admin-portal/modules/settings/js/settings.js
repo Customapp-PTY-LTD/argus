@@ -39,6 +39,9 @@ function fillRiskForm(s) {
     set('agRiskPerTrade', s.riskPerTradePct);
     set('agMaxDailyLoss', s.maxDailyLossPct);
     set('agDailyTarget', s.dailyTarget ?? 0);
+    set('agDailyStretch', s.dailyTargetStretch ?? 0);
+    set('agGivebackPct', s.targetGivebackPct ?? 20);
+    set('agLossPct', s.targetLossPct ?? 50);
     set('agMaxPositions', s.maxOpenPositions);
     set('agSentimentThreshold', s.sentimentThreshold);
     set('agDefaultSl', s.defaultSlPct);
@@ -69,14 +72,25 @@ function renderDayBanked(s) {
     const el = document.getElementById('agDayBanked');
     if (!el) return;
     const today = new Date().toISOString().slice(0, 10);
-    if (s.dayBankedOn !== today) {
+    const banked = s.dayBankedOn === today;
+    const soft = s.daySoftOn === today;
+    if (!banked && !soft) {
         el.hidden = true;
         el.innerHTML = '';
         return;
     }
+    const rand = (n) => 'R' + Math.round(n).toLocaleString('en-ZA');
+    const target = Number(s.dailyTarget || 0);
+    const stretch = Number(s.dailyTargetStretch || 0);
+    const floor = target * (1 - Number(s.targetGivebackPct || 0) / 100);
+    const msg = banked
+        ? '<span class="text-success">Day banked — closed out and standing down.</span>'
+        : '<span class="text-success">Target reached (' + rand(target) + ') — no new entries.</span>'
+          + ' Open trades run to ' + rand(target + stretch)
+          + ', floor ' + rand(floor) + '.';
     el.hidden = false;
-    el.innerHTML = '<span class="text-success">Target hit — banked for today.</span> '
-        + '<button type="button" class="btn btn-link btn-sm p-0 align-baseline" id="agResumeToday">Resume trading today</button>';
+    el.innerHTML = msg
+        + ' <button type="button" class="btn btn-link btn-sm p-0 align-baseline" id="agResumeToday">Resume trading today</button>';
     document.getElementById('agResumeToday').addEventListener('click', async () => {
         const result = await dataFunctions.resumeTradingToday();
         if (result.success) {
@@ -96,6 +110,9 @@ async function onRiskFormSubmit(e) {
         riskPerTradePct: num('agRiskPerTrade'),
         maxDailyLossPct: num('agMaxDailyLoss'),
         dailyTarget: num('agDailyTarget'),
+        dailyTargetStretch: num('agDailyStretch'),
+        targetGivebackPct: num('agGivebackPct'),
+        targetLossPct: num('agLossPct'),
         maxOpenPositions: parseInt(document.getElementById('agMaxPositions').value, 10),
         sentimentThreshold: num('agSentimentThreshold'),
         defaultSlPct: num('agDefaultSl'),
