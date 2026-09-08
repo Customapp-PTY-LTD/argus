@@ -193,6 +193,17 @@ class Runner:
     # away un-banked on 2026-08-11. At 0.20 (0.3% of price on a 1.5%
     # target) real money locks in early.
     PROTECT_TRIGGER = 0.20
+    # Point-based exits shrank the target from 1.5% to ~0.03% (18pts on a
+    # 53,000 Dow), so every rule expressed as a FRACTION of the target
+    # collapsed into the noise band and started firing within seconds:
+    # "profit protect" closed trades that had peaked +0.007% and one of
+    # them at a realized loss, and "flip cut" killed a Dow short 11 minutes
+    # in, 1.3 points against, on a brain score that had merely wobbled
+    # (2026-09-07/08 record). These three floors give a trade room to
+    # breathe without removing any rule.
+    MIN_AGE_FRAC = 0.05          # nothing rule-driven closes in the first 5% of H
+    PROTECT_TAKE_TRIGGER = 0.50  # retrace-exit arms only past half the target
+    FLIP_CUT_MIN_AGE = 0.25      # a flipped conviction gets no say until 25% in
 
     async def _manage_pilot_trades(self, rules: dict) -> None:
         """Time-decay exits: profit AND elapsed time decide together.
@@ -281,15 +292,18 @@ class Runner:
             # Velocity take (from the human's graded instinct, 2026-08-12):
             # target-pace profit arriving in under half the horizon is a
             # gift — bank it rather than hold for the last quarter.
-            if elapsed_frac < 0.5 and profit_pct >= 0.50 * tp_pct_r:
+            if (self.MIN_AGE_FRAC <= elapsed_frac < 0.5
+                    and profit_pct >= 0.50 * tp_pct_r):
                 verdict = (f"velocity take: {profit_pct:+.3f}% "
                            f"(≥50% of target) in only {elapsed_frac:.0%} of "
                            f"the horizon — profit-to-time too good to hold")
-            elif peak >= self.PROTECT_TRIGGER * tp_pct_r and profit_pct <= peak * 0.65:
+            elif (peak >= self.PROTECT_TAKE_TRIGGER * tp_pct_r
+                  and 0 < profit_pct <= peak * 0.65):
                 verdict = (f"profit protect: peaked {peak:+.3f}%, now "
                            f"{profit_pct:+.3f}% — banking it before the "
                            f"round-trip")
             elif (profit_pct < 0 and conviction is not None
+                  and elapsed_frac >= self.FLIP_CUT_MIN_AGE
                   and direction_score <= -self.EXTEND_MIN_CONVICTION):
                 verdict = (f"flip cut: {profit_pct:+.3f}% and conviction "
                            f"flipped to {direction_score:+.2f} against the "
