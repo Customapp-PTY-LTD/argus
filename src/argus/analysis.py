@@ -196,7 +196,11 @@ class TrendAnalyzer:
         continuously-collected 1m stream (so live analysis runs the same
         bar size the winning backtest config was tested on)."""
         tf_min = self._timeframe_minutes()
-        rows = self._supabase.select(
+        # select_all, not select: 120 hourly bars needs 7200 one-minute
+        # rows and PostgREST hands back at most 1000 per response, so a
+        # plain select silently returned ~30 bars against MIN_BARS=60 and
+        # the analyzer stopped publishing for a month.
+        rows = self._supabase.select_all(
             "market_candles",
             {"symbol": symbol, "timeframe": "1m"},
             "time,close", order="time.desc", limit=limit * tf_min) or []

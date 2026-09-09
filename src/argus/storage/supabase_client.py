@@ -51,11 +51,18 @@ class SupabaseClient:
     _FILTER_OPS = ("eq.", "neq.", "gt.", "gte.", "lt.", "lte.",
                    "like.", "ilike.", "is.", "in.", "cs.", "cd.", "not.")
 
+    # PostgREST caps a single response at 1000 rows regardless of ?limit —
+    # silently. Asking for 7200 returns 1000 with no error, which is how a
+    # 1h analysis starved of bars for a month (decision log 2026-09-09).
+    PAGE_MAX = 1000
+
     def select(self, table: str, filters: dict | None = None, columns: str = "*",
-               order: str | None = None, limit: int | None = None):
+               order: str | None = None, limit: int | None = None,
+               offset: int | None = None):
         """filters: value None → IS NULL; a string already prefixed with a
         PostgREST operator (gte., cs., ...) passes through; else equality.
-        order: PostgREST syntax, e.g. "time.desc"."""
+        order: PostgREST syntax, e.g. "time.desc".
+        offset: row offset, for paging past PAGE_MAX (see select_all)."""
         params = {"select": columns}
         for column, value in (filters or {}).items():
             if value is None:
@@ -68,7 +75,27 @@ class SupabaseClient:
             params["order"] = order
         if limit:
             params["limit"] = str(limit)
+        if offset:
+            params["offset"] = str(offset)
         return self._request("GET", table, params)
+
+    def select_all(self, table: str, filters: dict | None = None,
+                   columns: str = "*", order: str | None = None,
+                   limit: int | None = None):
+        """select(), but pages past PostgREST's 1000-row ceiling until
+        `limit` rows are collected (or the table runs out). Use this
+        whenever the row count you need could exceed PAGE_MAX — a plain
+        select() would truncate without telling you."""
+        want = limit or self.PAGE_MAX
+        out: list = []
+        while len(out) < want:
+            page = self.select(table, filters, columns, order,
+                               limit=min(self.PAGE_MAX, want - len(out)),
+                               offset=len(out) or None) or []
+            out.extend(page)
+            if len(page) < self.PAGE_MAX:
+                break
+        return out[:want]
 
     def select_one(self, table: str, filters: dict | None = None, columns: str = "*"):
         rows = self.select(table, filters, columns)
