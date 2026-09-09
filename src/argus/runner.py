@@ -593,8 +593,16 @@ class Runner:
     async def _day_guard(self, rules: dict) -> None:
         mode = rules.get("guard_mode") or "learn"
         now_dt = datetime.datetime.now(datetime.timezone.utc)
-        # learn mode: a tripped guard costs a 2h cooldown, never the day
-        until = getattr(self, "_day_lock_until", None)
+        # learn mode: a tripped guard costs a 2h cooldown, never the day.
+        # It lives in the DB — it used to live on self, and launchd respawns
+        # the runner constantly, so a restart forgot it and the guard
+        # re-fired (twice on 2026-09-09).
+        until = rules.get("cooldown_until") or getattr(self, "_day_lock_until", None)
+        if isinstance(until, str):
+            try:
+                until = datetime.datetime.fromisoformat(until.replace("Z", "+00:00"))
+            except ValueError:
+                until = None
         if until and now_dt < until:
             rules["_schedule_off"] = True
             return
@@ -620,6 +628,25 @@ class Runner:
         day_pnl = float(info.get("equity", base)) - base
         day_peak = float(peak[0]["equity"]) - base
 
+        # ── The account brake ────────────────────────────────────────
+        # Every other guard resets at 00:00 UTC, so a -R500 day was
+        # permitted every day, forever: +401, -509, -471 took R1,317 off
+        # the peak in three sessions with each day "protected". This one
+        # measures peak-to-trough on the account and does not reset.
+        equity_now = float(info.get("equity", base))
+        peak_eq = max(float(rules.get("equity_peak") or 0), equity_now)
+        if peak_eq > float(rules.get("equity_peak") or 0):
+            self._supabase.update("risk_settings", {"id": 1},
+                                  {"equity_peak": round(peak_eq, 2)})
+        dd_pct = float(rules.get("max_drawdown_pct") or 0)
+        if dd_pct and peak_eq:
+            drawdown = (peak_eq - equity_now) / peak_eq * 100
+            if drawdown >= dd_pct:
+                rules["_schedule_off"] = True
+                rules["_drawdown_halt"] = (
+                    f"account drawdown {drawdown:.1f}% from peak "
+                    f"{peak_eq:,.0f} (limit {dd_pct:.1f}%)")
+
         max_loss = float(rules.get("max_daily_loss") or 0)
         target = float(rules.get("daily_target") or 0)
         stretch = float(rules.get("daily_target_stretch") or 0)
@@ -636,7 +663,12 @@ class Runner:
 
         tripped = None
         banked = False
-        if target and day_pnl >= hard:
+        if rules.get("_drawdown_halt"):
+            tripped = (f"ACCOUNT BRAKE: {rules['_drawdown_halt']} — this one "
+                       f"does not reset at midnight; raise the limit or "
+                       f"reset the peak to resume")
+            banked = True
+        elif target and day_pnl >= hard:
             tripped = (f"daily target{' + stretch' if stretch else ''}: day "
                        f"P&L {day_pnl:+.2f} reached +{hard:.0f} — "
                        f"banking the day")
@@ -672,7 +704,14 @@ class Runner:
         elif mode == "learn":
             # Tuition is fine; catastrophe is not. 3× the configured loss
             # is the floor, and it costs a cooldown, not the session.
-            if max_loss and day_pnl <= -(max_loss * 3):
+            # An explicit target-relative floor OUTRANKS this: on
+            # 2026-09-09 max_daily_loss was a stale 150 (USD, from the old
+            # $100k account), so its 3× = -450 pre-empted the user's -500
+            # day floor and turned "stand down" into "pause 2h and carry
+            # on". An instruction beats a leftover constant.
+            if target and loss_pct:
+                pass
+            elif max_loss and day_pnl <= -(max_loss * 3):
                 tripped = (f"catastrophic floor (learn mode): day P&L "
                            f"{day_pnl:+.2f} breached -{max_loss * 3:.0f} — "
                            f"2h cooldown to stop a spiral, then back to school")
@@ -714,6 +753,8 @@ class Runner:
             stand_down = "until 00:00 UTC"
         elif mode == "learn":
             self._day_lock_until = now_dt + datetime.timedelta(hours=2)
+            self._supabase.update("risk_settings", {"id": 1},
+                {"cooldown_until": self._day_lock_until.isoformat()})
             stand_down = "2 hours"
         else:
             self._day_locked = today

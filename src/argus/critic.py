@@ -1,0 +1,251 @@
+"""The critic: a second opinion that has no trading authority.
+
+Layer 1 (this module) is deliberately NOT intelligent. Every check here is
+a fact about a proposed trade or about the record behind it, checkable in
+microseconds, and each one exists because the live record shows it going
+wrong:
+
+  inverted_rr        2026-09-09: stop 27pts, target 18pts. Risking 1.5x
+                     what you're trying to make needs a 60% hit rate just
+                     to break even, and it's a static config fact.
+  stop_inside_noise  the same day the Dow ranged 380 points and fell 266;
+                     a 27-point stop is 7% of that range, so a correct
+                     short was stopped by an ordinary pullback. 7 of 9
+                     losses exited exactly at the stop.
+  one_way_book       560 shorts to 26 longs, all time. That is not a market
+                     read, it is a structural bias - and nobody noticed for
+                     a month.
+  risk_vs_equity     lot_multiplier 10x survived the account going from
+                     $100k paper to R10k.
+  trades_per_day     2026-09-08 ran 66 trades at negative expectancy.
+  expectancy_drift   the record turning negative should slow the bot down
+                     on its own, not wait to be spotted.
+
+A 'block' finding refuses the trade. A 'warn' finding lets it through and
+writes the row anyway, so the pattern is visible before it costs money.
+Layer 2 - the judgement review that reads the whole day and asks why -
+lives in critic_review.py and can only raise flags this layer enforces.
+"""
+
+import datetime
+import statistics
+
+BLOCK, WARN, INFO = "block", "warn", "info"
+
+# A book this lopsided over this many recent trades is a bias, not a view.
+ONE_WAY_WINDOW = 40
+ONE_WAY_RATIO = 0.90
+# Expectancy is judged over the last N closed trades, and only once there
+# are enough of them to mean anything.
+EXPECTANCY_WINDOW = 30
+EXPECTANCY_MIN_N = 15
+
+
+def _utc_now() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+
+def horizon_minutes(supabase, default: int = 60) -> int:
+    """The horizon a pilot trade is judged over — the scale its stop has to
+    survive."""
+    try:
+        row = supabase.select_one("brain_settings", {"id": 1}) or {}
+        return int(row.get("horizon_minutes") or default)
+    except Exception:
+        return default
+
+
+def noise_scale(supabase, symbol: str, minutes: int, windows: int = 36):
+    """MEDIAN price range over `minutes`-long windows — the distance the
+    instrument routinely travels inside one holding period.
+
+    Not the 1-minute ATR. Measuring a 60-minute trade's stop against a
+    1-minute ATR is the mistake that hid this problem: on 2026-09-09 the
+    Dow's 1m ATR was 10 pts, which made a 27-point stop look like a
+    comfortable 2.7x — while the MEDIAN 60-minute range was 52.9 pts, so
+    the stop was half a typical hour and was duly hit by an ordinary
+    pullback in a day the index fell 266 points.
+
+    None when there isn't enough history — the caller must treat that as
+    "unknown", never as "fine"."""
+    rows = supabase.select(
+        "market_candles", {"symbol": symbol, "timeframe": "1m"},
+        "time,high,low", order="time.desc",
+        limit=minutes * windows) or []
+    if len(rows) < minutes * 3:
+        return None
+    # Bucket by WALL-CLOCK time, not row count. The candle history has
+    # gaps (weekends, outages, the ten days the broker was down), so 60
+    # consecutive rows can span half a day and inflate the range — which
+    # is exactly what it did: 106 pts instead of the true 53.
+    buckets = {}
+    span = minutes * 60
+    for r in rows:
+        try:
+            t = datetime.datetime.fromisoformat(
+                str(r["time"]).replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        key = int(t.timestamp()) // span
+        hi, lo = float(r["high"]), float(r["low"])
+        cur = buckets.get(key)
+        if cur is None:
+            buckets[key] = [hi, lo, 1]
+        else:
+            cur[0] = max(cur[0], hi)
+            cur[1] = min(cur[1], lo)
+            cur[2] += 1
+    # Only windows with enough coverage to describe a real range.
+    ranges = [hi - lo for hi, lo, n in buckets.values() if n >= minutes * 0.6]
+    if len(ranges) < 3:
+        return None
+    return statistics.median(ranges)
+
+
+class Finding:
+    __slots__ = ("check", "severity", "finding", "evidence")
+
+    def __init__(self, check, severity, finding, evidence=None):
+        self.check, self.severity = check, severity
+        self.finding, self.evidence = finding, evidence or {}
+
+    @property
+    def blocking(self) -> bool:
+        return self.severity == BLOCK
+
+
+def _inverted_rr(price, stop_loss, take_profit):
+    risk = abs(price - stop_loss)
+    reward = abs(take_profit - price)
+    if not risk or not reward:
+        return None
+    if risk >= reward:
+        return Finding(
+            "inverted_rr", BLOCK,
+            f"stop is {risk:.1f} pts but target is only {reward:.1f} pts — "
+            f"risking {risk / reward:.2f}x the reward needs a "
+            f"{risk / (risk + reward):.0%} hit rate just to break even",
+            {"risk_pts": round(risk, 2), "reward_pts": round(reward, 2),
+             "ratio": round(risk / reward, 3)})
+    return None
+
+
+def _stop_inside_noise(supabase, symbol, price, stop_loss, min_mult):
+    if not min_mult:
+        return None
+    mins = horizon_minutes(supabase)
+    scale = noise_scale(supabase, symbol, mins)
+    if scale is None:
+        return Finding("stop_inside_noise", WARN,
+                       f"not enough {symbol} candle history to size the stop "
+                       f"against a {mins}m holding period — flying blind "
+                       f"on geometry")
+    risk = abs(price - stop_loss)
+    if risk < scale * min_mult:
+        return Finding(
+            "stop_inside_noise", BLOCK,
+            f"stop is {risk:.1f} pts but {symbol} routinely travels "
+            f"{scale:.1f} pts inside a {mins}m window — the stop is only "
+            f"{risk / scale:.2f}x that (floor {min_mult:.2f}x), so a correct "
+            f"call gets stopped by an ordinary pullback",
+            {"risk_pts": round(risk, 2), "horizon_minutes": mins,
+             "median_range": round(scale, 2),
+             "multiple": round(risk / scale, 3)})
+    return None
+
+
+def _one_way_book(supabase, side):
+    rows = supabase.select("trades", {"origin": "bot"}, "side",
+                           order="opened_at.desc", limit=ONE_WAY_WINDOW) or []
+    if len(rows) < ONE_WAY_WINDOW:
+        return None
+    same = sum(1 for r in rows if r.get("side") == side)
+    ratio = same / len(rows)
+    if ratio >= ONE_WAY_RATIO:
+        return Finding(
+            "one_way_book", WARN,
+            f"{same} of the last {len(rows)} trades were also {side} "
+            f"({ratio:.0%}) — this is a one-way book, so the record measures "
+            f"the trend as much as the strategy",
+            {"same_side": same, "window": len(rows), "ratio": round(ratio, 3)})
+    return None
+
+
+def _risk_vs_equity(price, stop_loss, lots, contract_size, equity, max_pct):
+    if not (equity and max_pct and contract_size):
+        return None
+    risk_money = abs(price - stop_loss) * lots * contract_size
+    pct = risk_money / equity * 100
+    if pct > max_pct:
+        return Finding(
+            "risk_vs_equity", BLOCK,
+            f"this trade risks {risk_money:,.0f} to its stop — {pct:.1f}% of "
+            f"{equity:,.0f} equity, over the {max_pct:.1f}% ceiling",
+            {"risk_money": round(risk_money, 2), "pct_of_equity": round(pct, 2),
+             "equity": round(equity, 2)})
+    return None
+
+
+def _trades_per_day(supabase, cap):
+    if not cap:
+        return None
+    today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+    rows = supabase.select("trades",
+                           {"origin": "bot", "opened_at": f"gte.{today}"},
+                           "ref", limit=cap + 1) or []
+    if len(rows) >= cap:
+        return Finding(
+            "trades_per_day", BLOCK,
+            f"{len(rows)} trades already opened today, cap is {cap} — "
+            f"frequency is how a small edge becomes a big loss",
+            {"opened_today": len(rows), "cap": cap})
+    return None
+
+
+def _expectancy_drift(supabase):
+    rows = supabase.select("trades", {"origin": "bot", "closed_at": "not.is.null"},
+                           "pnl", order="closed_at.desc",
+                           limit=EXPECTANCY_WINDOW) or []
+    pnls = [float(r["pnl"]) for r in rows if r.get("pnl") is not None]
+    if len(pnls) < EXPECTANCY_MIN_N:
+        return None
+    avg = statistics.fmean(pnls)
+    if avg < 0:
+        wins = sum(1 for p in pnls if p > 0)
+        return Finding(
+            "expectancy_drift", WARN,
+            f"the last {len(pnls)} closed trades average {avg:+.2f} "
+            f"({wins}W/{len(pnls) - wins}L) — the edge is negative right now",
+            {"n": len(pnls), "avg_pnl": round(avg, 2), "wins": wins})
+    return None
+
+
+def review_trade(supabase, rules: dict, *, symbol: str, side: str, price: float,
+                 stop_loss: float, take_profit: float, lots: float,
+                 contract_size: float | None, equity: float | None,
+                 signal_id=None) -> list:
+    """Every Layer 1 check against one proposed trade. Returns findings,
+    worst first; the caller refuses the trade if any is blocking."""
+    if not rules.get("critic_enabled", True):
+        return []
+    checks = [
+        _inverted_rr(price, stop_loss, take_profit),
+        _stop_inside_noise(supabase, symbol, price, stop_loss,
+                           float(rules.get("critic_min_stop_atr") or 0)),
+        _risk_vs_equity(price, stop_loss, lots, contract_size, equity,
+                        float(rules.get("critic_max_risk_pct") or 0)),
+        _trades_per_day(supabase, int(rules.get("max_trades_per_day") or 0)),
+        _one_way_book(supabase, side),
+        _expectancy_drift(supabase),
+    ]
+    findings = [f for f in checks if f is not None]
+    order = {BLOCK: 0, WARN: 1, INFO: 2}
+    findings.sort(key=lambda f: order[f.severity])
+    for f in findings:
+        supabase.insert("reviews", {
+            "layer": "pretrade", "severity": f.severity,
+            "check_name": f.check, "instrument": symbol,
+            "finding": f.finding, "evidence": f.evidence,
+            "signal_id": signal_id,
+        })
+    return findings

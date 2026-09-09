@@ -15,6 +15,7 @@ Discipline still binds, in code:
 
 import datetime
 
+from . import critic
 from .trading import derive_exits
 
 # The playbook: refuse setups with a proven losing record.
@@ -266,6 +267,29 @@ async def consider(broker, supabase, rules: dict, signal: dict) -> bool:
     quote = await broker.price(symbol)
     market_price = float(quote["ask"] if side == "long" else quote["bid"])
     stop_loss, take_profit = exits_for(rules, symbol, side, market_price, digits)
+
+    # The critic gets the last word before money moves. It has no authority
+    # of its own — it hands back facts, and a blocking one refuses here.
+    try:
+        equity = float((await broker.account_information()).get("equity") or 0) or None
+    except Exception:
+        equity = None
+    findings = critic.review_trade(
+        supabase, rules, symbol=symbol, side=side, price=market_price,
+        stop_loss=stop_loss, take_profit=take_profit, lots=lots,
+        contract_size=float(spec.get("contractSize") or 0) or None,
+        equity=equity, signal_id=signal.get("id"))
+    blocking = [f for f in findings if f.blocking]
+    if blocking:
+        log_skip_once(supabase, symbol,
+                      f"CRITIC refused {side} {symbol}: "
+                      + "; ".join(f.finding for f in blocking),
+                      signal_id=signal.get("id"))
+        print(f"  CRITIC refused {side} {symbol}: "
+              + ", ".join(f.check for f in blocking))
+        return False
+    for f in findings:
+        print(f"  critic {f.severity}: {f.check} — {f.finding[:90]}")
 
     result = await broker.market_order(symbol, side, lots, stop_loss, take_profit)
     position_id = str(result.get("positionId") or result.get("orderId"))
