@@ -20,6 +20,10 @@ wrong:
   trades_per_day     2026-09-08 ran 66 trades at negative expectancy.
   expectancy_drift   the record turning negative should slow the bot down
                      on its own, not wait to be spotted.
+  stale_brain        brain_state sat frozen at 2026-08-13 for a month while
+                     the pilot kept trading its score of -0.71. The worst
+                     bug in this project, and invisible until something
+                     checked the timestamp.
 
 A 'block' finding refuses the trade. A 'warn' finding lets it through and
 writes the row anyway, so the pattern is visible before it costs money.
@@ -154,6 +158,48 @@ def _stop_inside_noise(supabase, symbol, price, stop_loss, min_mult):
     return None
 
 
+# A brain older than this is a fossil, not an opinion.
+STALE_BRAIN_MINUTES = 90
+
+
+def _stale_brain(supabase, symbol):
+    """The check that would have caught the worst bug in this project.
+
+    2026-09-09: brain_state for US30m was frozen at 2026-08-13 with score
+    -0.71. maybe_emit() returns None BEFORE writing brain_state when there
+    are too few bars, and the analyzer reads 1h candles while the collector
+    only ever stores 1m - so the higher timeframes died on 2026-08-13 and
+    the brain stopped updating silently. Every trade for the next month was
+    fired off that one fossil score by the standing-conviction pass, which
+    is why 94 of 94 trades were short and all 45 US30m entries carried a
+    byte-identical reason string. An opinion with a timestamp is checkable;
+    nobody checked it."""
+    row = supabase.select_one("brain_state", {"symbol": symbol}) or {}
+    at = row.get("at")
+    if not at:
+        return Finding("stale_brain", BLOCK,
+                       f"no brain_state for {symbol} at all — there is no "
+                       f"live opinion to trade on")
+    try:
+        seen = datetime.datetime.fromisoformat(str(at).replace("Z", "+00:00"))
+    except ValueError:
+        return Finding("stale_brain", BLOCK,
+                       f"brain_state for {symbol} has an unreadable "
+                       f"timestamp ({at!r})")
+    age_min = ((datetime.datetime.now(datetime.timezone.utc) - seen)
+               .total_seconds() / 60)
+    if age_min > STALE_BRAIN_MINUTES:
+        return Finding(
+            "stale_brain", BLOCK,
+            f"brain_state for {symbol} is {age_min / 60 / 24:.1f} DAYS old "
+            f"(written {seen:%Y-%m-%d %H:%M} UTC, score "
+            f"{row.get('score')}) — the analyzer has stopped publishing "
+            f"opinions and this trade would be fired off a fossil",
+            {"age_minutes": round(age_min, 1), "brain_at": str(at),
+             "score": row.get("score")})
+    return None
+
+
 def _one_way_book(supabase, side):
     rows = supabase.select("trades", {"origin": "bot"}, "side",
                            order="opened_at.desc", limit=ONE_WAY_WINDOW) or []
@@ -229,6 +275,7 @@ def review_trade(supabase, rules: dict, *, symbol: str, side: str, price: float,
     if not rules.get("critic_enabled", True):
         return []
     checks = [
+        _stale_brain(supabase, symbol),
         _inverted_rr(price, stop_loss, take_profit),
         _stop_inside_noise(supabase, symbol, price, stop_loss,
                            float(rules.get("critic_min_stop_atr") or 0)),

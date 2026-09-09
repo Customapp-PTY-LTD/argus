@@ -3,3 +3,4 @@ metaapi-cloud-sdk  # MT5 via MetaApi cloud bridge - decision log 2026-08-06
 APScheduler
 requests
 # MetaTrader5      # only if the self-hosted Windows path is ever revisited
+anthropic>=1.4.0        # the critic's Layer 2 judgement review

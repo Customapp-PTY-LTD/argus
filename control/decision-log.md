@@ -18,6 +18,15 @@ Every meaningful decision, newest first. Format: date, decision, reasoning, alte
 - **Known conflict:** `max_daily_loss` is still **150**, a leftover USD figure. In `learn` mode its catastrophic floor (3x = -R450) trips *before* the new -R500 day floor, costing a 2h cooldown first. Needs resizing for a R10k rand account.
 - **Log rotation hazard (learned the hard way):** `logs/` sits under `~/Desktop`, which is TCC-protected. The runner's log file carries a `com.apple.macl` grant; **creating a new file loses it** and launchd then dies at `EX_CONFIG` before exec, writing nothing at all - which reads exactly like a hang. Truncate in place (`: > file`), never recreate.
 
+## 2026-09-09 - THE BRAIN WAS FROZEN FOR A MONTH (root cause of the whole record)
+
+- **Every trade since 2026-08-13 was fired off a fossil.** `brain_state.US30m` sat at `score -0.71`, written **2026-08-13 03:18 UTC**, for 27 days. US500m froze 2026-08-20, USTECm 2026-08-13.
+- **Mechanism:** `analysis.maybe_emit()` returns `None` when `len(closes) < MIN_BARS` (60) - and it returns **before** the `brain_state` write, so a starved analyzer stops publishing *silently*. The analyzer reads `brain_settings.analysis_timeframe = '1h'`, but `runner._collect_candles()` only ever stores `'1m'`. The 5m/15m/1h series were backfilled once and died on 2026-08-13; `_closes('US30m')` now returns 30 bars against a floor of 60.
+- **What that explains, all of it:** 94 of 94 trades short (a frozen bearish score); all 45 US30m trades sharing one byte-identical `reason` string; the 15-minute re-entry cadence (the standing-conviction pass runs every 900s off the stale brain, and `cooldown_minutes = 60` never applied to it); and why the direction "looked right" - a fossil bearish score happened to sit in a falling market.
+- **Every performance conclusion drawn from 2026-08-13 onward is void**, including "the bot got the direction right and lost anyway" (2026-09-09) and the exit-floor change of 2026-09-08 that was tuned against this record.
+- **Found by the critic's layer 2**, not by a human and not by layer 1: it flagged `frozen_signal_inputs` from the identical reason strings, which led to the timestamp. Layer 1 now carries a `stale_brain` check (block, >90 min) - an opinion with a timestamp is checkable, and nobody was checking it.
+- **Still to fix:** either aggregate 1h bars from the live 1m series in `_closes`, or have `_collect_candles` maintain the higher timeframes. `maybe_emit` should also publish *something* (or log loudly) when it starves, instead of returning None past the write.
+
 ## 2026-09-02 - The Day Target: a won day stays won
 
 - **Decision:** `risk_settings.daily_target` (dollars, editable from the portal's risk panel, `0` = off). When the day's P&L reaches it, the Day Guard closes argus's own open positions, banks the day, and opens no new trade until 00:00 UTC. The beacon reads `scheduled` while banked.

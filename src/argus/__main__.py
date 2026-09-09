@@ -62,12 +62,23 @@ def main():
                               help="fine pass around the adopted winner, "
                                    "incl. SL/TP exit tuning")
 
+    review_parser = sub.add_parser(
+        "review", help="critic layer 2: the judgement review of a session")
+    review_parser.add_argument("--days", type=int, default=2,
+                               help="how many days of record to review "
+                                    "(default 2)")
+
     args = parser.parse_args()
     settings = config.load()
 
     if args.command == "backtest":
         from . import backtest
         asyncio.run(backtest.run(days=args.days))
+        return
+
+    if args.command == "review":
+        from . import critic_review
+        critic_review.run(days=args.days)
         return
 
     if args.command == "sweep":
