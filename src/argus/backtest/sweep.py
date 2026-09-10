@@ -17,6 +17,7 @@ Part C  news correlation: weeks of US-market headlines from GDELT, scored
 Run: caffeinate -i .venv/bin/python -m argus sweep
 """
 
+import pathlib
 import asyncio
 import datetime
 import itertools
@@ -344,8 +345,17 @@ async def run(refine: bool = False) -> None:
     else:
         lines.append("## News correlation: insufficient GDELT data — skipped")
 
-    with open("control/reports/overnight-sweep-%s.md" % stamp, "w") as f:
+    # Repo-root-relative, and create the directory. Run from src/ (as the
+    # runner and every CLI entry point are) this was a bare relative path
+    # into a directory that does not exist there: 13 hours of sweep across
+    # 6,831 configs completed and then died on the report write, before
+    # the adoption block below (2026-09-09).
+    report_dir = pathlib.Path(__file__).resolve().parents[3] / "control" / "reports"
+    report_dir.mkdir(parents=True, exist_ok=True)
+    report_path = report_dir / ("overnight-sweep-%s.md" % stamp)
+    with open(report_path, "w") as f:
         f.write("\n".join(lines))
+    print(f"  report written: {report_path}")
 
     if viable:
         best = viable[0]

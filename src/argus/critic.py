@@ -72,7 +72,12 @@ def noise_scale(supabase, symbol: str, minutes: int, windows: int = 36):
 
     None when there isn't enough history — the caller must treat that as
     "unknown", never as "fine"."""
-    rows = supabase.select(
+    # select_all, not select: a 720m window needs 25,920 one-minute rows
+    # and PostgREST hands back 1000. With select() this returned None for
+    # every horizon past ~1h, which silently downgraded the check from
+    # BLOCK to a "not enough history" WARN — the exact failure mode that
+    # froze the brain, reproduced inside the thing built to catch it.
+    rows = supabase.select_all(
         "market_candles", {"symbol": symbol, "timeframe": "1m"},
         "time,high,low", order="time.desc",
         limit=minutes * windows) or []
