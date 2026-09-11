@@ -18,6 +18,16 @@ Every meaningful decision, newest first. Format: date, decision, reasoning, alte
 - **Known conflict:** `max_daily_loss` is still **150**, a leftover USD figure. In `learn` mode its catastrophic floor (3x = -R450) trips *before* the new -R500 day floor, costing a 2h cooldown first. Needs resizing for a R10k rand account.
 - **Log rotation hazard (learned the hard way):** `logs/` sits under `~/Desktop`, which is TCC-protected. The runner's log file carries a `com.apple.macl` grant; **creating a new file loses it** and launchd then dies at `EX_CONFIG` before exec, writing nothing at all - which reads exactly like a hang. Truncate in place (`: > file`), never recreate.
 
+## 2026-09-11 - Adopt the swept config: the horizon was a fifth of the signal's timescale
+
+- **The week:** 10,000 -> 8,997.90 ZAR, **-R1,002 (-10.0%)**. +401, -510, -497, +180, -500. The day floor caught three of the five days at almost exactly -R500, so the guards worked; the strategy did not.
+- **2026-09-11 was 2 wins from 20 trades**, all short, into indices that rose all day (US30m 52,178 -> 52,367). Not variance - a structural mismatch.
+- **Root cause: timescale.** The analyzer reads **1h bars x 120 = 5 days** of trend, so its opinion describes a multi-day move. The holding horizon was **60 minutes**. The bot was shorting a five-day downtrend and being stopped out by hour-long counter-rallies. The sweep had already said this: the only `out-of-sample edge` configs are 1h bars at a **720m horizon** (+18.2%, 60.6% over 2,469 trades, walk-forward 70/30). We were running a 12-hour signal on a 1-hour leash.
+- **The analyzer is NOT sign-broken** - fed a clean uptrend it returns +1.000. The 560:26 short skew is the 5-day window having been genuinely bearish, plus a mild short lean on flat data (a dead-flat series scores -0.130, worth a look).
+- **Adopted:** `horizon_minutes` 60 -> **720**; weights to the sweep winner (trend .25 / rsi .25 / **momentum .40** / structure .10 - momentum carries far more than the .25 it had); `pilot_min_score` 0.65 -> **0.50**; `max_trades_per_day` 24 -> **8** (a 12-hour hold cannot support 20 entries a day, and frequency is what turned two bad days into a bad week).
+- **Geometry re-derived from the paginated noise scale** at the new horizon: US30m sl 211 / tp 316, USTECm 193 / 290, US500m 26 / 39 - stop at 0.8x the median 720m range, target 1.5x the stop. At minimum volume that risks R169 / R154 / R6, all inside the 2% ceiling. Critic passes all three.
+- **Expect FEWER trades.** Two or three entries a day, not twenty. The +18.2% came from patience.
+
 ## 2026-09-09 - THE BRAIN WAS FROZEN FOR A MONTH (root cause of the whole record)
 
 - **Every trade since 2026-08-13 was fired off a fossil.** `brain_state.US30m` sat at `score -0.71`, written **2026-08-13 03:18 UTC**, for 27 days. US500m froze 2026-08-20, USTECm 2026-08-13.
