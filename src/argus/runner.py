@@ -217,6 +217,13 @@ class Runner:
              logged as a 'hold' decision; faded conviction closes it
           4. past MAX_LIFETIME_FACTOR × H → close regardless
         Broker-side SL/TP still guard the extremes in between cycles."""
+        # The manager's exits were never backtested, and they closed 39 of
+        # 41 live trades long before the 720m horizon - which is why the
+        # sweep's config had never actually run. With this off, the
+        # broker-side stop/target and the horizon are the only exits, so
+        # what is measured is what the sweep scored.
+        if not rules.get("manager_exits", True):
+            return
         rows = self._supabase.select(
             "trades",
             {"closed_at": None, "origin": "bot"},

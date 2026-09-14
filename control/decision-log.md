@@ -18,6 +18,20 @@ Every meaningful decision, newest first. Format: date, decision, reasoning, alte
 - **Known conflict:** `max_daily_loss` is still **150**, a leftover USD figure. In `learn` mode its catastrophic floor (3x = -R450) trips *before* the new -R500 day floor, costing a 2h cooldown first. Needs resizing for a R10k rand account.
 - **Log rotation hazard (learned the hard way):** `logs/` sits under `~/Desktop`, which is TCC-protected. The runner's log file carries a `com.apple.macl` grant; **creating a new file loses it** and launchd then dies at `EX_CONFIG` before exec, writing nothing at all - which reads exactly like a hang. Truncate in place (`: > file`), never recreate.
 
+## 2026-09-14 - The 60-trade test: one instrument, one position, 1% risk
+
+Applied in full from the Fable 5.1 deep review (`control/reports/deep-review-20260914145432.md`). Its central finding: **not one of 138 trades had run the configuration the walk-forward sweep supports.** `horizon_minutes` was 720 from 2026-09-11, but the manager closed 39 of 41 trades long before it - so the live exit was never the backtested exit and the test had not begun.
+
+- **Make the live exit the backtested exit.** `manager_exits = false` - time-decay, velocity-take, giveback and profit-lock all off. Broker-side SL/TP and the 720m horizon are now the only exits, which is what the sweep scored. US500m `sl 52 / tp 78`: 52 is 1.5x the measured 35.3pt 720m range, so it binds on ~5-10% of trades instead of the ~35-40% a 26pt stop would.
+- **Collapse the book to one bet.** `instruments = [US500m]`, `max_open_positions = 1`, `cooldown_minutes = 720`. The three US indices opened on the same score within 10-20 seconds and moved together - R381 per signal event, 4.3% of equity. US30m and USTECm cannot be funded at 1% risk on this account at their 0.05 lot floor (R154-169 per trade); US500m can, at 0.11 lots for R92 = **1.02%**.
+- **Freeze the hypothesis.** `pilot_min_score 0.65`; `scout_enabled = false`, `probation_enabled = false` (15 of 41 Era B trades were scout/probation, 3W/12L, -R150 - half the era's loss on trades the system said not to take); `self_tune` and `learn_weights` off, because they were training on a 100%-short, one-regime, 40-trade book.
+- **`daily_target` 1000 -> 0.** Even if the 720m edge is real it is ~R4/trade; a R1,000 target is 11% of equity, and the gap between those two numbers is what produced 65 trades a day at 0.5 lots. `max_daily_loss` 500 -> 90. The **10% account drawdown brake is now the operative guard** - the day guard is near-inert at one position and 1% risk, which is correct.
+- **`max_trades_per_day` 8 -> 3.** At a 720m hold and a 720m cooldown, more would mean overlapping views.
+
+**Scorecard rules, fixed in advance.** 60 trades (~2-3 months at 0.5-1.5 signals/day). WR >= 58% and mean R > +0.05 -> the sweep is probably real, extend to 200. WR 50-56% -> an edge of a few rand per trade; stop as a trading system, keep as research. WR < 50% or mean R < 0 -> selection artifact, stop. Abort early if a random-walk null puts >10% of |score| above 0.65, or if a non-overlapping rolling walk-forward loses the 720m result. Fossil-era trades, scouts, and everything at 60 minutes stay off the scorecard.
+
+**Still open from the review:** the four evidence inputs are collinear (every reason string in 138 trades has all four agreeing; the sweep is weight-insensitive) - the composite is one momentum score, not four. And "sitting on 2h support" is a long setup being used to short, while the two genuine breakdown trades went 2/2. Neither is addressed by this test.
+
 ## 2026-09-11 - Adopt the swept config: the horizon was a fifth of the signal's timescale
 
 - **The week:** 10,000 -> 8,997.90 ZAR, **-R1,002 (-10.0%)**. +401, -510, -497, +180, -500. The day floor caught three of the five days at almost exactly -R500, so the guards worked; the strategy did not.

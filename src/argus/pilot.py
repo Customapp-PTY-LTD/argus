@@ -190,7 +190,8 @@ async def consider(broker, supabase, rules: dict, signal: dict) -> bool:
     min_score = float(rules.get("pilot_min_score") or 0.5)
     scout = False
     if abs(score) < min_score:
-        if ((rules.get("guard_mode") or "learn") == "learn"
+        if (rules.get("scout_enabled", True)
+                and (rules.get("guard_mode") or "learn") == "learn"
                 and abs(score) >= SCOUT_MIN_SCORE):
             scout = True   # trades, but at minimum size
         else:
@@ -240,7 +241,8 @@ async def consider(broker, supabase, rules: dict, signal: dict) -> bool:
     verdict = playbook_verdict(supabase, key)
     probation = False
     if verdict and verdict["refuse"]:
-        if (rules.get("guard_mode") or "learn") == "learn":
+        if (rules.get("probation_enabled", True)
+                and (rules.get("guard_mode") or "learn") == "learn"):
             # Learn mode: a ban denies the size, not the lesson. The setup
             # trades at minimum volume so its record keeps accumulating
             # evidence to confirm — or overturn — its own ban.
