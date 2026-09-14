@@ -68,12 +68,22 @@ def main():
                                help="how many days of record to review "
                                     "(default 2)")
 
+    deep_parser = sub.add_parser(
+        "deep-review", help="deep strategy review: Fable 5.1 at max effort "
+                            "over the full record, with per-trade MFE/MAE")
+    deep_parser.add_argument("--days", type=int, default=10)
+
     args = parser.parse_args()
     settings = config.load()
 
     if args.command == "backtest":
         from . import backtest
         asyncio.run(backtest.run(days=args.days))
+        return
+
+    if args.command == "deep-review":
+        from . import deep_review
+        deep_review.run(days=args.days)
         return
 
     if args.command == "review":
