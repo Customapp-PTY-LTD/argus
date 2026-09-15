@@ -86,12 +86,23 @@ def main():
     hyp_parser.add_argument("--sims", type=int, default=60)
     hyp_parser.add_argument("--days", type=int, default=700)
 
+    comp_parser = sub.add_parser(
+        "components", help="quintile forward-return table per evidence "
+                           "component - does any single input predict?")
+    comp_parser.add_argument("--horizon", type=int, default=12)
+    comp_parser.add_argument("--days", type=int, default=900)
+
     args = parser.parse_args()
     settings = config.load()
 
     if args.command == "backtest":
         from . import backtest
         asyncio.run(backtest.run(days=args.days))
+        return
+
+    if args.command == "components":
+        from .backtest import components
+        components.run(horizon=args.horizon, days=args.days)
         return
 
     if args.command == "hypotheses":

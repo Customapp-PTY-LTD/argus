@@ -1,0 +1,339 @@
+{
+ "generated_at": "2026-09-15T04:04:27.081994+00:00",
+ "horizon_bars": 12,
+ "horizon_minutes": 720,
+ "round_trip_cost_pct": 0.026,
+ "observations": 39270,
+ "per_symbol": {
+  "US500m": 14397,
+  "US30m": 10482,
+  "USTECm": 14391
+ },
+ "components": {
+  "sig_trend": {
+   "quintiles": [
+    {
+     "quintile": 1,
+     "n": 7854,
+     "component_range": [
+      -1.0,
+      -1.0
+     ],
+     "mean_fwd_pct": 0.0495,
+     "median_fwd_pct": 0.0479,
+     "pct_positive": 0.5371,
+     "stderr": 0.0115
+    },
+    {
+     "quintile": 2,
+     "n": 7854,
+     "component_range": [
+      -1.0,
+      -0.072
+     ],
+     "mean_fwd_pct": 0.0587,
+     "median_fwd_pct": 0.0974,
+     "pct_positive": 0.5572,
+     "stderr": 0.0124
+    },
+    {
+     "quintile": 3,
+     "n": 7854,
+     "component_range": [
+      -0.072,
+      1.0
+     ],
+     "mean_fwd_pct": 0.0292,
+     "median_fwd_pct": 0.0513,
+     "pct_positive": 0.5563,
+     "stderr": 0.007
+    },
+    {
+     "quintile": 4,
+     "n": 7854,
+     "component_range": [
+      1.0,
+      1.0
+     ],
+     "mean_fwd_pct": 0.0163,
+     "median_fwd_pct": 0.0313,
+     "pct_positive": 0.5346,
+     "stderr": 0.0067
+    },
+    {
+     "quintile": 5,
+     "n": 7854,
+     "component_range": [
+      1.0,
+      1.0
+     ],
+     "mean_fwd_pct": 0.0476,
+     "median_fwd_pct": 0.0636,
+     "pct_positive": 0.557,
+     "stderr": 0.0091
+    }
+   ],
+   "verdict": "FLAT \u2014 top-to-bottom spread -0.0019% is inside the 0.026% round-trip cost. No information."
+  },
+  "sig_rsi": {
+   "quintiles": [
+    {
+     "quintile": 1,
+     "n": 7854,
+     "component_range": [
+      -1.0,
+      -0.552
+     ],
+     "mean_fwd_pct": 0.0507,
+     "median_fwd_pct": 0.0908,
+     "pct_positive": 0.566,
+     "stderr": 0.0115
+    },
+    {
+     "quintile": 2,
+     "n": 7854,
+     "component_range": [
+      -0.552,
+      -0.104
+     ],
+     "mean_fwd_pct": 0.0937,
+     "median_fwd_pct": 0.0812,
+     "pct_positive": 0.5709,
+     "stderr": 0.01
+    },
+    {
+     "quintile": 3,
+     "n": 7854,
+     "component_range": [
+      -0.104,
+      0.301
+     ],
+     "mean_fwd_pct": 0.0222,
+     "median_fwd_pct": 0.0409,
+     "pct_positive": 0.5334,
+     "stderr": 0.0092
+    },
+    {
+     "quintile": 4,
+     "n": 7854,
+     "component_range": [
+      0.301,
+      0.797
+     ],
+     "mean_fwd_pct": 0.024,
+     "median_fwd_pct": 0.0386,
+     "pct_positive": 0.5393,
+     "stderr": 0.009
+    },
+    {
+     "quintile": 5,
+     "n": 7854,
+     "component_range": [
+      0.797,
+      1.0
+     ],
+     "mean_fwd_pct": 0.0107,
+     "median_fwd_pct": 0.0331,
+     "pct_positive": 0.5326,
+     "stderr": 0.0081
+    }
+   ],
+   "verdict": "NON-MONOTONE, spread -0.0400% \u2014 no consistent relationship across the range."
+  },
+  "sig_momentum": {
+   "quintiles": [
+    {
+     "quintile": 1,
+     "n": 7854,
+     "component_range": [
+      -1.0,
+      -1.0
+     ],
+     "mean_fwd_pct": 0.0926,
+     "median_fwd_pct": 0.088,
+     "pct_positive": 0.5716,
+     "stderr": 0.0109
+    },
+    {
+     "quintile": 2,
+     "n": 7854,
+     "component_range": [
+      -1.0,
+      -0.555
+     ],
+     "mean_fwd_pct": 0.0854,
+     "median_fwd_pct": 0.0936,
+     "pct_positive": 0.5595,
+     "stderr": 0.0124
+    },
+    {
+     "quintile": 3,
+     "n": 7854,
+     "component_range": [
+      -0.555,
+      1.0
+     ],
+     "mean_fwd_pct": 0.0053,
+     "median_fwd_pct": 0.0322,
+     "pct_positive": 0.5349,
+     "stderr": 0.0077
+    },
+    {
+     "quintile": 4,
+     "n": 7854,
+     "component_range": [
+      1.0,
+      1.0
+     ],
+     "mean_fwd_pct": -0.0004,
+     "median_fwd_pct": 0.0261,
+     "pct_positive": 0.529,
+     "stderr": 0.0068
+    },
+    {
+     "quintile": 5,
+     "n": 7854,
+     "component_range": [
+      1.0,
+      1.0
+     ],
+     "mean_fwd_pct": 0.0185,
+     "median_fwd_pct": 0.055,
+     "pct_positive": 0.5472,
+     "stderr": 0.0092
+    }
+   ],
+   "verdict": "NON-MONOTONE, spread -0.0741% \u2014 no consistent relationship across the range."
+  },
+  "sig_structure": {
+   "quintiles": [
+    {
+     "quintile": 1,
+     "n": 7854,
+     "component_range": [
+      -1.0,
+      -0.2
+     ],
+     "mean_fwd_pct": 0.0897,
+     "median_fwd_pct": 0.1006,
+     "pct_positive": 0.5567,
+     "stderr": 0.0137
+    },
+    {
+     "quintile": 2,
+     "n": 7854,
+     "component_range": [
+      -0.2,
+      0.04
+     ],
+     "mean_fwd_pct": 0.0076,
+     "median_fwd_pct": 0.0427,
+     "pct_positive": 0.5337,
+     "stderr": 0.0103
+    },
+    {
+     "quintile": 3,
+     "n": 7854,
+     "component_range": [
+      0.04,
+      0.24
+     ],
+     "mean_fwd_pct": 0.0515,
+     "median_fwd_pct": 0.0602,
+     "pct_positive": 0.5525,
+     "stderr": 0.0085
+    },
+    {
+     "quintile": 4,
+     "n": 7854,
+     "component_range": [
+      0.24,
+      0.36
+     ],
+     "mean_fwd_pct": -0.0012,
+     "median_fwd_pct": 0.0489,
+     "pct_positive": 0.5516,
+     "stderr": 0.0078
+    },
+    {
+     "quintile": 5,
+     "n": 7854,
+     "component_range": [
+      0.36,
+      1.0
+     ],
+     "mean_fwd_pct": 0.0537,
+     "median_fwd_pct": 0.0389,
+     "pct_positive": 0.5477,
+     "stderr": 0.0062
+    }
+   ],
+   "verdict": "NON-MONOTONE, spread -0.0360% \u2014 no consistent relationship across the range."
+  },
+  "score": {
+   "quintiles": [
+    {
+     "quintile": 1,
+     "n": 7854,
+     "component_range": [
+      -1.0,
+      -0.57
+     ],
+     "mean_fwd_pct": 0.0747,
+     "median_fwd_pct": 0.0923,
+     "pct_positive": 0.56,
+     "stderr": 0.013
+    },
+    {
+     "quintile": 2,
+     "n": 7854,
+     "component_range": [
+      -0.57,
+      -0.03
+     ],
+     "mean_fwd_pct": 0.0862,
+     "median_fwd_pct": 0.0763,
+     "pct_positive": 0.5586,
+     "stderr": 0.01
+    },
+    {
+     "quintile": 3,
+     "n": 7854,
+     "component_range": [
+      -0.03,
+      0.48
+     ],
+     "mean_fwd_pct": 0.024,
+     "median_fwd_pct": 0.0665,
+     "pct_positive": 0.5554,
+     "stderr": 0.0093
+    },
+    {
+     "quintile": 4,
+     "n": 7854,
+     "component_range": [
+      0.48,
+      0.74
+     ],
+     "mean_fwd_pct": -0.0043,
+     "median_fwd_pct": 0.0316,
+     "pct_positive": 0.5354,
+     "stderr": 0.0076
+    },
+    {
+     "quintile": 5,
+     "n": 7854,
+     "component_range": [
+      0.74,
+      1.0
+     ],
+     "mean_fwd_pct": 0.0207,
+     "median_fwd_pct": 0.0297,
+     "pct_positive": 0.5328,
+     "stderr": 0.007
+    }
+   ],
+   "verdict": "NON-MONOTONE, spread -0.0540% \u2014 no consistent relationship across the range."
+  }
+ }
+}

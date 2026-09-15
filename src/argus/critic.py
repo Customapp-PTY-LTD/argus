@@ -20,6 +20,11 @@ wrong:
   trades_per_day     2026-09-08 ran 66 trades at negative expectancy.
   expectancy_drift   the record turning negative should slow the bot down
                      on its own, not wait to be spotted.
+  Both one_way_book and expectancy_drift were promoted from warn to BLOCK
+  on 2026-09-15. Each fired ~155 times a day for a week, each was right,
+  and neither stopped anything because a warning is a thing you scroll
+  past. A check that is always correct and never binding is decoration.
+
   stale_brain        brain_state sat frozen at 2026-08-13 for a month while
                      the pilot kept trading its score of -0.71. The worst
                      bug in this project, and invisible until something
@@ -214,7 +219,7 @@ def _one_way_book(supabase, side):
     ratio = same / len(rows)
     if ratio >= ONE_WAY_RATIO:
         return Finding(
-            "one_way_book", WARN,
+            "one_way_book", BLOCK,
             f"{same} of the last {len(rows)} trades were also {side} "
             f"({ratio:.0%}) — this is a one-way book, so the record measures "
             f"the trend as much as the strategy",
@@ -264,7 +269,7 @@ def _expectancy_drift(supabase):
     if avg < 0:
         wins = sum(1 for p in pnls if p > 0)
         return Finding(
-            "expectancy_drift", WARN,
+            "expectancy_drift", BLOCK,
             f"the last {len(pnls)} closed trades average {avg:+.2f} "
             f"({wins}W/{len(pnls) - wins}L) — the edge is negative right now",
             {"n": len(pnls), "avg_pnl": round(avg, 2), "wins": wins})

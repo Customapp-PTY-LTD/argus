@@ -1,0 +1,75 @@
+{
+ "generated_at": "2026-09-15T03:49:30.264545+00:00",
+ "families_tested": 6,
+ "permutations_each": 60,
+ "bonferroni_threshold": 0.00833,
+ "results": [
+  {
+   "family": "mean_reversion_rsi",
+   "trades": 792,
+   "net_pct": -3.825,
+   "win_rate": 0.4722,
+   "mean_pct": -0.00483,
+   "null_mean_net_pct": 11.595,
+   "null_p95": 40.478,
+   "p_value": 0.7541,
+   "beats_noise": false
+  },
+  {
+   "family": "overnight_gap_fade",
+   "trades": 1550,
+   "net_pct": 3.31,
+   "win_rate": 0.4677,
+   "mean_pct": 0.00214,
+   "null_mean_net_pct": 27.238,
+   "null_p95": 80.923,
+   "p_value": 0.7869,
+   "beats_noise": false
+  },
+  {
+   "family": "vol_regime_momentum",
+   "trades": 1431,
+   "net_pct": 1.231,
+   "win_rate": 0.4927,
+   "mean_pct": 0.00086,
+   "null_mean_net_pct": 18.258,
+   "null_p95": 53.818,
+   "p_value": 0.8033,
+   "beats_noise": false
+  },
+  {
+   "family": "time_of_day_session",
+   "trades": 1569,
+   "net_pct": 14.137,
+   "win_rate": 0.4793,
+   "mean_pct": 0.00901,
+   "null_mean_net_pct": 35.942,
+   "null_p95": 69.643,
+   "p_value": 0.8525,
+   "beats_noise": false
+  },
+  {
+   "family": "momentum_composite (live, control)",
+   "trades": 2098,
+   "net_pct": -2.401,
+   "win_rate": 0.4757,
+   "mean_pct": -0.00114,
+   "null_mean_net_pct": 28.395,
+   "null_p95": 80.003,
+   "p_value": 0.8689,
+   "beats_noise": false
+  },
+  {
+   "family": "breakout_continuation",
+   "trades": 1200,
+   "net_pct": -39.063,
+   "win_rate": 0.4558,
+   "mean_pct": -0.03255,
+   "null_mean_net_pct": 15.3,
+   "null_p95": 53.307,
+   "p_value": 1.0,
+   "beats_noise": false
+  }
+ ],
+ "survivors": []
+}
