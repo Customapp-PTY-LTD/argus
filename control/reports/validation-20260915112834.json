@@ -1,0 +1,60 @@
+{
+ "generated_at": "2026-09-15T03:28:34.425342+00:00",
+ "config_under_test": {
+  "min_opinion": 0.35,
+  "horizon_minutes": 12,
+  "cooldown_minutes": 12,
+  "w_trend": 0.25,
+  "w_rsi": 0.25,
+  "w_momentum": 0.25,
+  "w_structure": 0.25,
+  "_threshold": 0.65,
+  "_sl_pct": 0.68,
+  "_tp_pct": 1.02
+ },
+ "bars_per_symbol": {
+  "US500m": 6456,
+  "US30m": 4045,
+  "USTECm": 6461
+ },
+ "permutation_test": {
+  "real_net_pct": 12.59,
+  "real_trades": 796,
+  "real_win_rate": 0.6131,
+  "null_sims": 6,
+  "null_mean_net_pct": 13.47,
+  "null_stdev": 8.829,
+  "null_p95": 23.205,
+  "null_max": 23.205,
+  "n_null_beating_real": 5,
+  "p_value": 0.8571,
+  "interpretation": "real result is INSIDE the noise distribution - no evidence of edge"
+ },
+ "score_null": {
+  "windows": 556,
+  "threshold": 0.65,
+  "median_abs_score": 0.59,
+  "pct_over_threshold": 0.4173,
+  "interpretation": "the 0.65 bar is INSIDE the null - noise clears it 41.7% of the time"
+ },
+ "rolling_walk_forward": [
+  {
+   "fold": 1,
+   "trades": 250,
+   "net_pct": 11.079,
+   "win_rate": 0.648
+  },
+  {
+   "fold": 2,
+   "trades": 260,
+   "net_pct": 1.116,
+   "win_rate": 0.6385
+  },
+  {
+   "fold": 3,
+   "trades": 272,
+   "net_pct": -1.552,
+   "win_rate": 0.5588
+  }
+ ]
+}

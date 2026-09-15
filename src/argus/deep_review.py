@@ -64,6 +64,16 @@ def _excursions(candles: list, trade: dict) -> dict | None:
     return out
 
 
+def _latest_validation():
+    """The permutation / score-null / rolling-fold run, if one exists.
+    This is the evidence that outranks everything else in the pack."""
+    d = pathlib.Path(__file__).resolve().parents[2] / "control" / "reports"
+    runs = sorted(d.glob("validation-*.json"))
+    if not runs:
+        return None
+    return json.loads(runs[-1].read_text())
+
+
 def build_evidence(supabase: SupabaseClient, days: int) -> dict:
     since = (datetime.datetime.now(datetime.timezone.utc)
              - datetime.timedelta(days=days))
@@ -139,6 +149,7 @@ def build_evidence(supabase: SupabaseClient, days: int) -> dict:
         "trades": enriched,
         "walk_forward_sweep_results": sweeps,
         "equity_curve": curve,
+        "validation": _latest_validation(),
         "layer1_vetoes": supabase.select(
             "reviews", {"layer": "pretrade", "at": f"gte.{since.isoformat()}"},
             "at,severity,check_name,instrument,finding",
@@ -181,6 +192,27 @@ points and in R (multiples of that trade's own stop distance). This is the
 data that separates "the move never came" from "the move came and we
 exited before it". Those have opposite fixes. Use it hard.
 
+THE VALIDATION RESULT - read this before anything else
+The evidence pack contains a `validation` block with three tests the
+earlier sweep never ran:
+
+  PERMUTATION NULL. The real hourly returns were SHUFFLED - same
+  distribution, same volatility, same fat tails, only the order destroyed,
+  and with it every trend and every momentum run. The live config was then
+  replayed on the shuffled series, 120 times. A momentum strategy must die
+  on that data.
+
+  SCORE NULL. What |score| the analyzer emits on those shuffled series,
+  versus the 0.65 threshold it trades on.
+
+  ROLLING WALK-FORWARD. Eight sequential folds instead of the sweep's
+  single 70/30 split.
+
+Interpret these yourself from the numbers. Do not soften them, and do not
+assume the earlier sweep's "+18.2% out-of-sample edge" survives them - the
+two cannot both be right, and part of your job is to say which is wrong
+and why.
+
 WHAT I WANT FROM YOU
 
 1. Is there an edge here at all? Distinguish the entry signal's predictive
@@ -196,6 +228,16 @@ WHAT I WANT FROM YOU
    three correlated US indices simply three bets on one thing?
 5. Anything in this record that suggests the system should be abandoned or
    fundamentally re-thought rather than tuned. Say so if you see it.
+6. CONFIG, CORNER BY CORNER. Go through the live configuration surface -
+   every field in risk_settings and brain_settings - and for each: keep,
+   change (to what), or delete. Flag any field that is dead, contradicts
+   another, or cannot matter given the validation result.
+7. IF A FULL REBUILD IS WARRANTED, specify it: what signal, what data,
+   what test would have to pass before it is allowed to trade, and what it
+   would cost in time. The operator wants profitability quickly; if that
+   is not available, say what IS available and on what timeline. Do not
+   invent an edge to be encouraging - an honest "stop" is worth more than
+   a hopeful plan.
 
 RULES
 - Quote the numbers you are reasoning from. Compute what you need.

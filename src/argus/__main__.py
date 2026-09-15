@@ -73,12 +73,35 @@ def main():
                             "over the full record, with per-trade MFE/MAE")
     deep_parser.add_argument("--days", type=int, default=10)
 
+    val_parser = sub.add_parser(
+        "validate", help="permutation null + score null + rolling "
+                         "walk-forward: is the edge real or an artifact?")
+    val_parser.add_argument("--sims", type=int, default=100)
+    val_parser.add_argument("--folds", type=int, default=6)
+    val_parser.add_argument("--days", type=int, default=700)
+
+    hyp_parser = sub.add_parser(
+        "hypotheses", help="do any signal families beat their own "
+                           "permutation null? (Bonferroni-corrected)")
+    hyp_parser.add_argument("--sims", type=int, default=60)
+    hyp_parser.add_argument("--days", type=int, default=700)
+
     args = parser.parse_args()
     settings = config.load()
 
     if args.command == "backtest":
         from . import backtest
         asyncio.run(backtest.run(days=args.days))
+        return
+
+    if args.command == "hypotheses":
+        from .backtest import hypotheses
+        hypotheses.run(sims=args.sims, days=args.days)
+        return
+
+    if args.command == "validate":
+        from .backtest import validate
+        validate.run(sims=args.sims, folds=args.folds, days=args.days)
         return
 
     if args.command == "deep-review":
