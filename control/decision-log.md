@@ -18,6 +18,29 @@ Every meaningful decision, newest first. Format: date, decision, reasoning, alte
 - **Known conflict:** `max_daily_loss` is still **150**, a leftover USD figure. In `learn` mode its catastrophic floor (3x = -R450) trips *before* the new -R500 day floor, costing a 2h cooldown first. Needs resizing for a R10k rand account.
 - **Log rotation hazard (learned the hard way):** `logs/` sits under `~/Desktop`, which is TCC-protected. The runner's log file carries a `com.apple.macl` grant; **creating a new file loses it** and launchd then dies at `EX_CONFIG` before exec, writing nothing at all - which reads exactly like a hang. Truncate in place (`: > file`), never recreate.
 
+## 2026-09-16 - The gate, as code. Four candidates in, four out.
+
+Chose option 2 (leave trading off, build against the gate). First step: `control/reports/deep-review-20260915114602.md` section 7 turned into executable conditions - `python -m argus gate` - so no candidate can skip one the way the 6,831-config sweep skipped all of them. Conditions 1-6 run offline; 7 (60-day shadow) and 8 (min lot live) come after.
+
+Four **pre-registered** candidates, each with a stated reason and horizon before any test ran, all declared LONG-ONLY up front, all on daily bars (the old system tested everything at 12 hours; the literature-backed effects live at daily-to-monthly scale):
+
+| candidate | real | random-timing null | p | buy & hold | folds |
+|---|---|---|---|---|---|
+| tsmom_3m_hold_21d | +95.9% | +138.1% | 0.804 | **+271.1%** | +7/8 |
+| tsmom_12m_hold_21d | +153.4% | +144.4% | 0.455 | **+271.1%** | +7/8 |
+| vol_regime_long_hold_21d | +93.6% | +97.8% | 0.541 | **+271.1%** | +6/8 |
+| trend_200d_hold_21d | +151.3% | +140.6% | 0.405 | **+271.1%** | +7/8 |
+
+**All four fail.** Every one is statistically indistinguishable from entering at random on the same series (p = 0.41-0.80), and every one is beaten badly by simply holding. The rolling folds look healthy (+6 to +7 of 8) precisely because they are measuring drift, not skill - which is why folds alone are not a test.
+
+**Two bugs in my own gate, caught before the results were believed:**
+1. `cond_folds` sliced the data per fold, so a rule needing a 252-bar lookback had no history inside a ~118-bar fold and every fold returned zero trades. Fixed: signals are computed on the full series and trades are attributed to folds by entry index.
+2. **The demeaned block bootstrap is not a valid null for a long-only rule.** Demeaning strips the drift out of the null while the strategy still collects it, so ANY long-biased rule clears it trivially - the first run reported four spurious passes at p = 0.02-0.05. Replaced with a RANDOM-TIMING null: identical trade count and holding period, entries placed at random on the real, drifting series. That isolates the only thing a timing rule can add. Under the correct null all four passes vanished.
+
+**The honest caveat:** the sample is ~950 daily bars (2.6 years) of a rising market. Trend and vol-timing rules are *designed* to underperform buy-and-hold in a bull run and to earn their keep in a drawdown, and there is barely one in this window. This is not evidence the literature is wrong; it is evidence **this dataset cannot evaluate these rules**, and that within it, timing cost money. Testing them properly needs 10-20 years spanning 2000-02 and 2008 - available from a data vendor, not from a CFD broker's candle history.
+
+**Config ledger: 8 of 20 examined** (the four buggy runs count - examinations are examinations, and pretending otherwise is how p-hacking starts).
+
 ## 2026-09-15 - STOP. The signal loses to a coin toss, and trading is off.
 
 Three independent tests, all pointing the same way. Reports in `control/reports/`.

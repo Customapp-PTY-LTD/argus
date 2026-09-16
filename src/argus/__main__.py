@@ -92,12 +92,24 @@ def main():
     comp_parser.add_argument("--horizon", type=int, default=12)
     comp_parser.add_argument("--days", type=int, default=900)
 
+    gate_parser = sub.add_parser(
+        "gate", help="run a pre-registered candidate through all offline "
+                     "gate conditions (nothing trades until it passes)")
+    gate_parser.add_argument("--candidate", default=None)
+    gate_parser.add_argument("--sims", type=int, default=500)
+    gate_parser.add_argument("--days", type=int, default=1600)
+
     args = parser.parse_args()
     settings = config.load()
 
     if args.command == "backtest":
         from . import backtest
         asyncio.run(backtest.run(days=args.days))
+        return
+
+    if args.command == "gate":
+        from .backtest import gate
+        gate.run(candidate=args.candidate, sims=args.sims, days=args.days)
         return
 
     if args.command == "components":

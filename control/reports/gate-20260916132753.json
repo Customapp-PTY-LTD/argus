@@ -1,0 +1,213 @@
+{
+ "generated_at": "2026-09-16T05:27:53.648969+00:00",
+ "sims": 40,
+ "ledger": {
+  "examined": [
+   {
+    "config": "tsmom_3m_hold_21d",
+    "at": "2026-09-16T05:27:38.970281+00:00"
+   },
+   {
+    "config": "tsmom_12m_hold_21d",
+    "at": "2026-09-16T05:27:38.970294+00:00"
+   },
+   {
+    "config": "vol_regime_long_hold_21d",
+    "at": "2026-09-16T05:27:38.970297+00:00"
+   },
+   {
+    "config": "trend_200d_hold_21d",
+    "at": "2026-09-16T05:27:38.970299+00:00"
+   }
+  ],
+  "total_examined": 4,
+  "budget": 20,
+  "remaining": 16
+ },
+ "results": {
+  "tsmom_3m_hold_21d": {
+   "conditions": {
+    "1_quintiles": {
+     "pass": false,
+     "signal_on_mean_pct": 1.1504,
+     "n_on": 2251,
+     "signal_off_mean_pct": 2.8352,
+     "n_off": 599,
+     "spread_pct": -1.6848,
+     "needs_above_pct": 0.601
+    },
+    "4_costs": {
+     "pass": true,
+     "round_trip_pct": 0.2495,
+     "note": "charged on every simulated trade"
+    },
+    "5_both_sides": {
+     "pass": true,
+     "note": "declared LONG-ONLY up front, tested long-only"
+    },
+    "3_folds": {
+     "pass": false,
+     "folds": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "positive": 0,
+     "mean": 0.0,
+     "two_se": 0.0
+    },
+    "2_bootstrap": {
+     "pass": true,
+     "real_net_pct": 95.928,
+     "null_mean": -28.429,
+     "null_p95": 41.156,
+     "p_value": 0.0488
+    }
+   },
+   "PASSES_GATE": false
+  },
+  "tsmom_12m_hold_21d": {
+   "conditions": {
+    "1_quintiles": {
+     "pass": false,
+     "signal_on_mean_pct": 1.3406,
+     "n_on": 2772,
+     "signal_off_mean_pct": 7.3289,
+     "n_off": 78,
+     "spread_pct": -5.9883,
+     "needs_above_pct": 1.2839
+    },
+    "4_costs": {
+     "pass": true,
+     "round_trip_pct": 0.2495,
+     "note": "charged on every simulated trade"
+    },
+    "5_both_sides": {
+     "pass": true,
+     "note": "declared LONG-ONLY up front, tested long-only"
+    },
+    "3_folds": {
+     "pass": false,
+     "folds": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "positive": 0,
+     "mean": 0.0,
+     "two_se": 0.0
+    },
+    "2_bootstrap": {
+     "pass": true,
+     "real_net_pct": 153.401,
+     "null_mean": -24.198,
+     "null_p95": 45.614,
+     "p_value": 0.0244
+    }
+   },
+   "PASSES_GATE": false
+  },
+  "vol_regime_long_hold_21d": {
+   "conditions": {
+    "1_quintiles": {
+     "pass": false,
+     "signal_on_mean_pct": 1.104,
+     "n_on": 1454,
+     "signal_off_mean_pct": 1.9217,
+     "n_off": 1396,
+     "spread_pct": -0.8177,
+     "needs_above_pct": 0.499
+    },
+    "4_costs": {
+     "pass": true,
+     "round_trip_pct": 0.2495,
+     "note": "charged on every simulated trade"
+    },
+    "5_both_sides": {
+     "pass": true,
+     "note": "declared LONG-ONLY up front, tested long-only"
+    },
+    "3_folds": {
+     "pass": false,
+     "folds": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "positive": 0,
+     "mean": 0.0,
+     "two_se": 0.0
+    },
+    "2_bootstrap": {
+     "pass": true,
+     "real_net_pct": 93.584,
+     "null_mean": -24.315,
+     "null_p95": 39.289,
+     "p_value": 0.0244
+    }
+   },
+   "PASSES_GATE": false
+  },
+  "trend_200d_hold_21d": {
+   "conditions": {
+    "1_quintiles": {
+     "pass": false,
+     "signal_on_mean_pct": 1.2155,
+     "n_on": 2570,
+     "signal_off_mean_pct": 4.157,
+     "n_off": 280,
+     "spread_pct": -2.9415,
+     "needs_above_pct": 0.9204
+    },
+    "4_costs": {
+     "pass": true,
+     "round_trip_pct": 0.2495,
+     "note": "charged on every simulated trade"
+    },
+    "5_both_sides": {
+     "pass": true,
+     "note": "declared LONG-ONLY up front, tested long-only"
+    },
+    "3_folds": {
+     "pass": false,
+     "folds": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "positive": 0,
+     "mean": 0.0,
+     "two_se": 0.0
+    },
+    "2_bootstrap": {
+     "pass": true,
+     "real_net_pct": 151.252,
+     "null_mean": -24.095,
+     "null_p95": 39.086,
+     "p_value": 0.0244
+    }
+   },
+   "PASSES_GATE": false
+  }
+ }
+}

@@ -1,0 +1,241 @@
+{
+ "generated_at": "2026-09-16T05:29:13.937341+00:00",
+ "sims": 300,
+ "ledger": {
+  "examined": [
+   {
+    "config": "tsmom_3m_hold_21d",
+    "at": "2026-09-16T05:27:38.970281+00:00"
+   },
+   {
+    "config": "tsmom_12m_hold_21d",
+    "at": "2026-09-16T05:27:38.970294+00:00"
+   },
+   {
+    "config": "vol_regime_long_hold_21d",
+    "at": "2026-09-16T05:27:38.970297+00:00"
+   },
+   {
+    "config": "trend_200d_hold_21d",
+    "at": "2026-09-16T05:27:38.970299+00:00"
+   },
+   {
+    "config": "tsmom_3m_hold_21d",
+    "at": "2026-09-16T05:29:10.224861+00:00"
+   },
+   {
+    "config": "tsmom_12m_hold_21d",
+    "at": "2026-09-16T05:29:10.224872+00:00"
+   },
+   {
+    "config": "vol_regime_long_hold_21d",
+    "at": "2026-09-16T05:29:10.224875+00:00"
+   },
+   {
+    "config": "trend_200d_hold_21d",
+    "at": "2026-09-16T05:29:10.224877+00:00"
+   }
+  ],
+  "total_examined": 8,
+  "budget": 20,
+  "remaining": 12
+ },
+ "results": {
+  "tsmom_3m_hold_21d": {
+   "conditions": {
+    "1_quintiles": {
+     "pass": false,
+     "signal_on_mean_pct": 1.1504,
+     "n_on": 2251,
+     "signal_off_mean_pct": 2.8352,
+     "n_off": 599,
+     "spread_pct": -1.6848,
+     "needs_above_pct": 0.601
+    },
+    "4_costs": {
+     "pass": true,
+     "round_trip_pct": 0.2495,
+     "note": "charged on every simulated trade"
+    },
+    "5_both_sides": {
+     "pass": true,
+     "note": "declared LONG-ONLY up front, tested long-only"
+    },
+    "3_folds": {
+     "pass": false,
+     "folds": [
+      -29.316,
+      33.616,
+      17.284,
+      20.339,
+      24.582,
+      0.068,
+      17.863,
+      11.491
+     ],
+     "positive": 7,
+     "mean": 11.991,
+     "two_se": 12.765
+    },
+    "2_bootstrap": {
+     "pass": false,
+     "real_net_pct": 95.928,
+     "trades": 139,
+     "random_timing_mean": 138.114,
+     "random_timing_p95": 229.736,
+     "p_value": 0.804,
+     "buy_and_hold_pct": 271.055,
+     "beats_buy_and_hold": false
+    }
+   },
+   "PASSES_GATE": false
+  },
+  "tsmom_12m_hold_21d": {
+   "conditions": {
+    "1_quintiles": {
+     "pass": false,
+     "signal_on_mean_pct": 1.3406,
+     "n_on": 2772,
+     "signal_off_mean_pct": 7.3289,
+     "n_off": 78,
+     "spread_pct": -5.9883,
+     "needs_above_pct": 1.2839
+    },
+    "4_costs": {
+     "pass": true,
+     "round_trip_pct": 0.2495,
+     "note": "charged on every simulated trade"
+    },
+    "5_both_sides": {
+     "pass": true,
+     "note": "declared LONG-ONLY up front, tested long-only"
+    },
+    "3_folds": {
+     "pass": true,
+     "folds": [
+      0.0,
+      16.668,
+      26.453,
+      28.964,
+      21.974,
+      8.538,
+      10.465,
+      40.337
+     ],
+     "positive": 7,
+     "mean": 19.175,
+     "two_se": 8.542
+    },
+    "2_bootstrap": {
+     "pass": false,
+     "real_net_pct": 153.401,
+     "trades": 136,
+     "random_timing_mean": 144.4,
+     "random_timing_p95": 224.352,
+     "p_value": 0.4551,
+     "buy_and_hold_pct": 271.055,
+     "beats_buy_and_hold": false
+    }
+   },
+   "PASSES_GATE": false
+  },
+  "vol_regime_long_hold_21d": {
+   "conditions": {
+    "1_quintiles": {
+     "pass": false,
+     "signal_on_mean_pct": 1.104,
+     "n_on": 1454,
+     "signal_off_mean_pct": 1.9217,
+     "n_off": 1396,
+     "spread_pct": -0.8177,
+     "needs_above_pct": 0.499
+    },
+    "4_costs": {
+     "pass": true,
+     "round_trip_pct": 0.2495,
+     "note": "charged on every simulated trade"
+    },
+    "5_both_sides": {
+     "pass": true,
+     "note": "declared LONG-ONLY up front, tested long-only"
+    },
+    "3_folds": {
+     "pass": true,
+     "folds": [
+      0.0,
+      17.595,
+      11.118,
+      14.77,
+      16.298,
+      -2.69,
+      23.37,
+      13.123
+     ],
+     "positive": 6,
+     "mean": 11.698,
+     "two_se": 5.851
+    },
+    "2_bootstrap": {
+     "pass": false,
+     "real_net_pct": 93.584,
+     "trades": 98,
+     "random_timing_mean": 97.759,
+     "random_timing_p95": 177.593,
+     "p_value": 0.5415,
+     "buy_and_hold_pct": 271.055,
+     "beats_buy_and_hold": false
+    }
+   },
+   "PASSES_GATE": false
+  },
+  "trend_200d_hold_21d": {
+   "conditions": {
+    "1_quintiles": {
+     "pass": false,
+     "signal_on_mean_pct": 1.2155,
+     "n_on": 2570,
+     "signal_off_mean_pct": 4.157,
+     "n_off": 280,
+     "spread_pct": -2.9415,
+     "needs_above_pct": 0.9204
+    },
+    "4_costs": {
+     "pass": true,
+     "round_trip_pct": 0.2495,
+     "note": "charged on every simulated trade"
+    },
+    "5_both_sides": {
+     "pass": true,
+     "note": "declared LONG-ONLY up front, tested long-only"
+    },
+    "3_folds": {
+     "pass": true,
+     "folds": [
+      0.0,
+      34.426,
+      24.404,
+      20.724,
+      28.174,
+      0.562,
+      12.864,
+      30.099
+     ],
+     "positive": 7,
+     "mean": 18.907,
+     "two_se": 8.718
+    },
+    "2_bootstrap": {
+     "pass": false,
+     "real_net_pct": 151.252,
+     "trades": 138,
+     "random_timing_mean": 140.607,
+     "random_timing_p95": 228.925,
+     "p_value": 0.4053,
+     "buy_and_hold_pct": 271.055,
+     "beats_buy_and_hold": false
+    }
+   },
+   "PASSES_GATE": false
+  }
+ }
+}
