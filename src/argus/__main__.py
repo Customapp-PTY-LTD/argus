@@ -103,6 +103,8 @@ def main():
         "daily-report", help="email the day's state via Resend")
     rep_parser.add_argument("--dry-run", action="store_true",
                             help="render and print, send nothing")
+    rep_parser.add_argument("--no-ai", action="store_true",
+                            help="skip the Claude written read")
 
     args = parser.parse_args()
     settings = config.load()
@@ -114,7 +116,7 @@ def main():
 
     if args.command == "daily-report":
         from . import report
-        report.run(dry_run=args.dry_run)
+        report.run(dry_run=args.dry_run, no_ai=args.no_ai)
         return
 
     if args.command == "gate":
