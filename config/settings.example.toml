@@ -46,3 +46,9 @@ service_role_key = ""
 
 [bot]
 heartbeat_interval_seconds = 15
+
+[resend]
+# Daily email report: python -m argus daily-report
+api_key = ""                       # or the RESEND_API_KEY env var
+from_email = "onboarding@resend.dev"
+to_email = ""

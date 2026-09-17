@@ -99,12 +99,22 @@ def main():
     gate_parser.add_argument("--sims", type=int, default=500)
     gate_parser.add_argument("--days", type=int, default=1600)
 
+    rep_parser = sub.add_parser(
+        "daily-report", help="email the day's state via Resend")
+    rep_parser.add_argument("--dry-run", action="store_true",
+                            help="render and print, send nothing")
+
     args = parser.parse_args()
     settings = config.load()
 
     if args.command == "backtest":
         from . import backtest
         asyncio.run(backtest.run(days=args.days))
+        return
+
+    if args.command == "daily-report":
+        from . import report
+        report.run(dry_run=args.dry_run)
         return
 
     if args.command == "gate":
