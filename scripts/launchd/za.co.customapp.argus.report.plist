@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>za.co.customapp.argus.report</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/aidankeown/Desktop/CutsomApp/Software/argus/.venv/bin/python</string>
+        <string>-u</string>
+        <string>-m</string>
+        <string>argus</string>
+        <string>daily-report</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>/Users/aidankeown/Desktop/CutsomApp/Software/argus/src</string>
+    <!-- Closing bell. 16:00 ET is 20:00 UTC on EDT and 21:00 UTC on EST,
+         i.e. 04:00 and 05:00 local (WITA). launchd fires on LOCAL time and
+         knows nothing about US DST, so 05:20 local (21:20 UTC) sits after
+         the bell in both halves of the year - 80 minutes after it on EDT,
+         20 minutes after on EST. Still inside the same UTC day, which is
+         what the report aggregates, since that rolls at 08:00 local. -->
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key><integer>5</integer>
+        <key>Minute</key><integer>20</integer>
+    </dict>
+    <key>RunAtLoad</key>
+    <false/>
+    <!-- NOT under ~/Desktop. That tree is TCC-protected: a log file created
+         without a com.apple.macl grant cannot be opened by launchd, which
+         then dies at EX_CONFIG before exec and writes nothing at all - it
+         looks exactly like a hang. ~/Library/Logs has no such restriction. -->
+    <key>StandardOutPath</key>
+    <string>/Users/aidankeown/Library/Logs/argus/report.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/aidankeown/Library/Logs/argus/report.log</string>
+</dict>
+</plist>

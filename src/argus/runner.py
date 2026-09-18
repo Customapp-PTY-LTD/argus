@@ -222,8 +222,14 @@ class Runner:
         # sweep's config had never actually run. With this off, the
         # broker-side stop/target and the horizon are the only exits, so
         # what is measured is what the sweep scored.
-        if not rules.get("manager_exits", True):
-            return
+        # manager_exits=false switches off the DISCRETIONARY exits - velocity
+        # take, profit protect, flip cut, time-decay - so they cannot
+        # interfere with a horizon test. It must NOT switch off the horizon
+        # itself: that is a property of the trade, not a discretionary
+        # opinion about it. Disabling both left a 720m trade open for 14.6
+        # hours on 2026-09-17 with nothing to close it but the broker's
+        # stop or target.
+        discretionary = bool(rules.get("manager_exits", True))
         rows = self._supabase.select(
             "trades",
             {"closed_at": None, "origin": "bot"},
@@ -273,7 +279,7 @@ class Runner:
             # Breakeven lock (broker-side): once meaningfully in profit,
             # the stop moves to entry — a winner can no longer become a
             # loser even if the bot itself goes dark.
-            if peak >= self.PROTECT_TRIGGER * tp_pct_r:
+            if discretionary and peak >= self.PROTECT_TRIGGER * tp_pct_r:
                 be = round(entry * (1 + direction * 0.0002), 2)
                 cur_sl = position.get("stopLoss")
                 needs_lock = (cur_sl is None
@@ -294,6 +300,14 @@ class Runner:
                         print(f"  profit lock failed for {ref}: {e}")
 
             verdict = None
+            if not discretionary:
+                # Horizon only. Nothing else may close this trade.
+                if elapsed_frac >= 1.0:
+                    verdict = (f"horizon reached ({horizon_min}m) at "
+                               f"{profit_pct:+.3f}% — discretionary exits are "
+                               f"off, so the horizon is the exit")
+                if not verdict:
+                    continue
             # Protect rules run before the time-decay clock: profit is
             # grabbed when offered, dead theses are cut at the smaller loss.
             # Velocity take (from the human's graded instinct, 2026-08-12):
