@@ -27,3 +27,6 @@ venv/
 .vscode/
 config/settings.toml.bak*
 config/*.bak*
+
+# DB exports - trade history and 618k candles, not git's job
+backups/
