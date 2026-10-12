@@ -1,0 +1,10 @@
+[Unit]
+Description=argus daily email report
+
+[Service]
+Type=oneshot
+User=argus
+WorkingDirectory=/opt/argus/src
+ExecStart=/opt/argus/.venv/bin/python -u -m argus daily-report
+StandardOutput=append:/var/log/argus/report.log
+StandardError=append:/var/log/argus/report.log

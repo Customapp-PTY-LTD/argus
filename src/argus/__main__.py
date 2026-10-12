@@ -98,6 +98,10 @@ def main():
     gate_parser.add_argument("--candidate", default=None)
     gate_parser.add_argument("--sims", type=int, default=500)
     gate_parser.add_argument("--days", type=int, default=1600)
+    gate_parser.add_argument("--index", action="store_true",
+                             help="run on the underlying indices "
+                                  "(^GSPC/^NDX/^DJI) instead of the broker's "
+                                  "short CFD archive")
 
     rep_parser = sub.add_parser(
         "daily-report", help="email the day's state via Resend")
@@ -121,7 +125,8 @@ def main():
 
     if args.command == "gate":
         from .backtest import gate
-        gate.run(candidate=args.candidate, sims=args.sims, days=args.days)
+        gate.run(candidate=args.candidate, sims=args.sims, days=args.days,
+                 index=args.index)
         return
 
     if args.command == "components":

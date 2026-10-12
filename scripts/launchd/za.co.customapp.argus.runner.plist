@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>za.co.customapp.argus.runner</string>
+    <key>ProgramArguments</key>
+    <array>
+        <!-- -i blocks idle sleep; -s blocks SYSTEM sleep, which is what
+             actually stops the runner. The log on 2026-10-08 showed
+             "Entering Sleep state due to 'Clamshell Sleep' ... Using Batt":
+             the lid closed on battery, the runner died for 11.5 hours, and
+             an open position missed its 30m horizon exit and ran to the
+             broker stop overnight. -s holds the machine awake on AC; on
+             battery with the lid shut macOS sleeps regardless, which is
+             why this box is not a trading host. -->
+        <string>/usr/bin/caffeinate</string>
+        <string>-is</string>
+        <string>/Users/aidankeown/Desktop/CutsomApp/Software/argus/.venv/bin/python</string>
+        <string>-u</string>
+        <string>-m</string>
+        <string>argus</string>
+        <string>run</string>
+        <string>--interval</string>
+        <string>20</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>/Users/aidankeown/Desktop/CutsomApp/Software/argus/src</string>
+    <key>KeepAlive</key>
+    <true/>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>StandardOutPath</key>
+    <string>/Users/aidankeown/Desktop/CutsomApp/Software/argus/logs/runner.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/aidankeown/Desktop/CutsomApp/Software/argus/logs/runner.log</string>
+</dict>
+</plist>

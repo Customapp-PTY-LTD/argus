@@ -1,0 +1,13 @@
+[Unit]
+Description=argus daily report, market days only, after the US close
+
+[Timer]
+# 21:20 UTC is 80 min after the bell on EDT, 20 min on EST, and still
+# inside the UTC day gather() sums. Mon-Fri only: the book is shut at
+# the weekend and there is nothing to say. The server runs UTC, so
+# unlike the Mac's launchd there is no local-vs-UTC weekday skew.
+OnCalendar=Mon..Fri *-*-* 21:20:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

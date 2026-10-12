@@ -4,6 +4,69 @@ Every meaningful decision, newest first. Format: date, decision, reasoning, alte
 
 ---
 
+## 2026-10-12 - Trading resumed at the user's instruction; geometry re-derived twice; the host is the real defect
+
+Trading was off from 2026-09-15 (no edge, three tests). The user restarted it
+2026-10-02 having been shown the evidence, and asked for ~10 trades a day.
+
+- **The 28-Sep retune lost R740.75 over 28 trades** (9W/19L, -R26.46/trade) at
+  10 trades a day, against -R12.72/trade at one a day. 12 of 28 took a FULL
+  stop = 43%, measured against a 2.7-6.4% random-entry baseline at the same
+  levels: the entries are negatively selected, not unlucky. Stopped 2026-10-01
+  with R74 of brake room left.
+- **Geometry, corrected twice.** First I made stop and target SYMMETRIC, on the
+  theory that a nearer stop is touched more often and cancels the 1:1.5 payoff.
+  That was wrong twice over: measured at random entry the asymmetric version
+  gives avgWin/avgLoss 0.93 and symmetric 0.87, and `risk >= reward` is a hard
+  BLOCK in `_inverted_rr`, so it refused 23 trades over three days - zero
+  tickets, nobody watching. Reverted 10-05 to sl = 1.5x current horizon noise,
+  tp = 1.5x sl, which clears both the noise band and the R:R guard. The live
+  0.50 win/loss ratio was never the exits; it is the entries.
+- **Volatility drift silently disarms the book.** Stops sized on one day's
+  noise fall inside the critic's 1.25x band a week later and every trade is
+  refused. Any stop set here has a shelf life.
+- **PLAYBOOK_MIN_TRADES 5 -> 12.** At 5, `long|trend-up|breakout-above-resistance`
+  was banned on 0W/5L while its backtest ran 52/135 (38.5%) and POSITIVE
+  (+0.34%). At a true 38.5% rate a 0-for-5 run comes up 8.8% of the time - that
+  ban was noise holding a veto over 135 trades. Bans resting on real evidence
+  (short|trend-down|mid-range, 3W/10L over 13 live) are unaffected.
+- **8 years of simulation, and the gate still fails 4/4.** The broker is the
+  wrong archive: Exness serves daily bars back only to 2022-08-01 and dense
+  hourly from 2021, which is what the 2026-09-16 note mistook for a limit of
+  the method. `scripts/fetch_index_history.py` pulls ^GSPC to 1970, ^NDX to
+  1985, ^DJI to 1992; `gate --index` runs on them. Over 2018-10 to 2026-10,
+  INCLUDING the 2020 crash and the 2022 bear market, all four pre-registered
+  candidates fail and buy-and-hold beats every one by 2.4-3.7x. The September
+  caveat that the sample held no drawdown is now answered: it holds two.
+  Components over 81,481 observations and the permutation null (p=0.9535,
+  286 of 300 shuffles beat the real result) agree - the composite is inverted,
+  not weak.
+- **News has never influenced a trade** and should not: 50.5% direction-correct
+  over 93 graded signals, and inverted the same way (bullish news preceded
+  -0.023%, bearish +0.063%).
+- **Three bugs that made the system lie about itself.** The daily report ran at
+  03:20 UTC and aggregated from 00:00 UTC the same day, so every email covered
+  a dead overnight window and said "0 trades" however the day had gone - the
+  plist's DST arithmetic was done for WITA on a SAST machine. Its Claude read
+  had never once run: `veto_counts` is keyed by tuples and `json.dumps` refuses
+  those, so every send landed in the except branch. Both fixed; the report now
+  goes out Mon-Fri 21:20 UTC.
+- **THE REAL DEFECT IS THE HOST.** The runner only lives while the MacBook is
+  awake. `Clamshell Sleep ... Using Batt` killed it for 11.5h on 10-08 and 54h
+  across the 10-09 weekend, and open positions sailed past their 30m horizon
+  exit to the broker stop - a bounded trade silently became a weekend one.
+  Session coverage ran 5/7 hours on 10-05 and 10-08. `caffeinate -i` was
+  already set and does not cover clamshell; `-is` only asserts on AC. No
+  software flag fixes a closed lid on battery. systemd units are in `deploy/`;
+  the box itself is the next step.
+
+**Standing conclusion, unchanged since 2026-09-15:** nothing tested beats
+holding the index, and more trades on an inverted signal lose faster. What has
+improved is mechanical - trades place, exits are symmetric in cost, and the
+report tells the truth. Account R8,203.22 against a R8,025.16 brake.
+
+---
+
 ## 2026-09-07 - Day Target grows bands; new Exness demo (R10k, ZAR)
 
 - **Broker:** Exness deactivated demo `414117435` after ~21 days idle and restoring it did not bring the login back - MetaApi kept failing with `ValidationError: not able to connect to your broker`. Replaced by a fresh demo **`416323833@Exness-MT5Trial14`**, MetaApi account `ee003d70-5789-477f-ad1f-8c6979ba9a81`; the old MetaApi account is undeployed so it stops burning credit. First trades since 2026-08-21 opened the same afternoon.

@@ -1,0 +1,22 @@
+[Unit]
+Description=argus runner (heartbeat, signals, trade lifecycle)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=argus
+WorkingDirectory=/opt/argus/src
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/argus/.venv/bin/python -u -m argus run --interval 20
+# The whole point of moving off the laptop: this restarts itself and
+# survives reboots. On the Mac a closed lid killed the runner for 11.5h
+# on 2026-10-08 and 54h over the 10-09 weekend, and open positions sailed
+# past their 30m horizon exit to the broker stop.
+Restart=always
+RestartSec=10
+StandardOutput=append:/var/log/argus/runner.log
+StandardError=append:/var/log/argus/runner.log
+
+[Install]
+WantedBy=multi-user.target

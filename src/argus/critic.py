@@ -42,8 +42,14 @@ import statistics
 BLOCK, WARN, INFO = "block", "warn", "info"
 
 # A book this lopsided over this many recent trades is a bias, not a view.
-ONE_WAY_WINDOW = 40
-ONE_WAY_RATIO = 0.90
+# Tightened 2026-09-28 (user): September ran 141 short to 5 long, then the
+# throttled era ran 5 long to 1 short — it does not mix, it flips wholesale.
+# At ~10 trades/day a 20-trade window is about two sessions, so this refuses
+# a direction that has owned two days running. It blocks only the
+# OVER-REPRESENTED side: the opposite direction is always still available,
+# so this can throttle the rate but can never deadlock it.
+ONE_WAY_WINDOW = 20
+ONE_WAY_RATIO = 0.80
 # Expectancy is judged over the last N closed trades, and only once there
 # are enough of them to mean anything.
 EXPECTANCY_WINDOW = 30
@@ -219,10 +225,11 @@ def _one_way_book(supabase, side):
     ratio = same / len(rows)
     if ratio >= ONE_WAY_RATIO:
         return Finding(
-            "one_way_book", WARN,
+            "one_way_book", BLOCK,
             f"{same} of the last {len(rows)} trades were also {side} "
             f"({ratio:.0%}) — this is a one-way book, so the record measures "
-            f"the trend as much as the strategy",
+            f"the trend as much as the strategy. Take the other side or take "
+            f"nothing",
             {"same_side": same, "window": len(rows), "ratio": round(ratio, 3)})
     return None
 

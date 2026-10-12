@@ -608,8 +608,14 @@ class Runner:
                               {"last_heartbeat": _utc_now()})
 
     # ── The Day Guard: the day's P&L gets the same protection a trade does ──
-    DAY_BANK_TRIGGER = 50.0    # a day that peaked at least this much...
-    DAY_BANK_KEEP = 0.5        # ...gets banked if it decays to this fraction
+    # A day that peaked at least this much gets banked once it decays to
+    # DAY_BANK_KEEP of the peak. Raised 50 -> 150 on 2026-09-28: this band
+    # only runs in 'prove' mode, and the move to ~10 trades/day put it in
+    # the way. At R41-93 risk a ticket, an R50 peak is one good trade, so
+    # the old trigger would have banked most days after three or four and
+    # made the target rate unreachable. R150 is a genuinely green day.
+    DAY_BANK_TRIGGER = 150.0
+    DAY_BANK_KEEP = 0.5
 
     async def _day_guard(self, rules: dict) -> None:
         mode = rules.get("guard_mode") or "learn"

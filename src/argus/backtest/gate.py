@@ -43,6 +43,13 @@ from ..storage.supabase_client import SupabaseClient
 from .sweep import load_candles_tf
 
 SYMBOLS = ["US500m", "US30m", "USTECm"]
+# The broker is the wrong archive for a long study: Exness serves daily
+# bars back to 2022-08-01 only and dense hourly only from 2021, which is
+# why the 2026-09-16 run saw 2.6 years of a rising market and said the
+# dataset could not evaluate a timing rule. The underlying indices carry
+# decades (^GSPC to 1970), already stored at 1d by
+# scripts/fetch_index_history.py. Same instruments, real history.
+INDEX_SYMBOLS = ["^GSPC", "^NDX", "^DJI"]
 LEDGER = "gate-ledger.json"
 CONFIG_BUDGET = 20
 
@@ -319,13 +326,19 @@ def bump_ledger(names: list) -> dict:
     return book
 
 
-def run(candidate: str | None = None, sims: int = 500, days: int = 1600) -> dict:
+def run(candidate: str | None = None, sims: int = 500, days: int = 1600,
+        index: bool = False) -> dict:
     settings = config.load()
     supabase = SupabaseClient(settings["supabase"]["url"],
                               settings["supabase"]["service_role_key"])
     daily = {}
-    for sym in SYMBOLS:
-        d = to_daily(load_candles_tf(supabase, sym, "1h", days))
+    # Index series are already daily, so they load straight; broker series
+    # are hourly and get folded down.
+    symbols = INDEX_SYMBOLS if index else SYMBOLS
+    source_tf = "1d" if index else "1h"
+    for sym in symbols:
+        rows = load_candles_tf(supabase, sym, source_tf, days)
+        d = to_daily(rows)
         if len(d) >= 400:
             daily[sym] = d
             print(f"  {sym}: {len(d)} daily bars "
@@ -384,8 +397,12 @@ def main() -> None:
     ap.add_argument("--candidate", default=None, choices=list(CANDIDATES))
     ap.add_argument("--sims", type=int, default=500)
     ap.add_argument("--days", type=int, default=1600)
+    ap.add_argument("--index", action="store_true",
+                    help="run on the underlying indices (^GSPC/^NDX/^DJI, "
+                         "decades of daily history) instead of the broker's "
+                         "short CFD archive")
     a = ap.parse_args()
-    run(candidate=a.candidate, sims=a.sims, days=a.days)
+    run(candidate=a.candidate, sims=a.sims, days=a.days, index=a.index)
 
 
 if __name__ == "__main__":

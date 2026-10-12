@@ -14,17 +14,32 @@
     </array>
     <key>WorkingDirectory</key>
     <string>/Users/aidankeown/Desktop/CutsomApp/Software/argus/src</string>
-    <!-- Closing bell. 16:00 ET is 20:00 UTC on EDT and 21:00 UTC on EST,
-         i.e. 04:00 and 05:00 local (WITA). launchd fires on LOCAL time and
-         knows nothing about US DST, so 05:20 local (21:20 UTC) sits after
-         the bell in both halves of the year - 80 minutes after it on EDT,
-         20 minutes after on EST. Still inside the same UTC day, which is
-         what the report aggregates, since that rolls at 08:00 local. -->
+    <!-- Market days only, after the closing bell, INSIDE the UTC day the
+         report aggregates.
+
+         This machine is SAST (UTC+2, no DST) - an earlier version of this
+         file did the arithmetic for WITA (UTC+8) and landed at 05:20 local
+         = 03:20 UTC, which meant every report covered 00:00-03:20 UTC and
+         never contained a single trade. The US session it was meant to
+         describe had run 13:30-20:00 UTC the day BEFORE.
+
+         16:00 ET is 20:00 UTC on EDT and 21:00 UTC on EST, i.e. 22:00 and
+         23:00 SAST. 23:20 local (21:20 UTC) sits after the bell in both
+         halves of the year - 80 minutes on EDT, 20 minutes on EST - and
+         still inside the same UTC day, which is the day `gather()` sums.
+
+         Weekday 1-5 is Monday-Friday. launchd fires on LOCAL time, and at
+         23:20 SAST the UTC weekday is the same one, so "Monday local" and
+         "Monday UTC" are the same report. Saturday and Sunday are dropped:
+         the book is shut and there is nothing to say. -->
     <key>StartCalendarInterval</key>
-    <dict>
-        <key>Hour</key><integer>5</integer>
-        <key>Minute</key><integer>20</integer>
-    </dict>
+    <array>
+        <dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>23</integer><key>Minute</key><integer>20</integer></dict>
+        <dict><key>Weekday</key><integer>2</integer><key>Hour</key><integer>23</integer><key>Minute</key><integer>20</integer></dict>
+        <dict><key>Weekday</key><integer>3</integer><key>Hour</key><integer>23</integer><key>Minute</key><integer>20</integer></dict>
+        <dict><key>Weekday</key><integer>4</integer><key>Hour</key><integer>23</integer><key>Minute</key><integer>20</integer></dict>
+        <dict><key>Weekday</key><integer>5</integer><key>Hour</key><integer>23</integer><key>Minute</key><integer>20</integer></dict>
+    </array>
     <key>RunAtLoad</key>
     <false/>
     <!-- NOT under ~/Desktop. That tree is TCC-protected: a log file created

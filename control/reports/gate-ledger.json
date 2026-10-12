@@ -31,9 +31,25 @@
   {
    "config": "trend_200d_hold_21d",
    "at": "2026-09-16T05:29:10.224877+00:00"
+  },
+  {
+   "config": "tsmom_3m_hold_21d",
+   "at": "2026-10-01T18:00:08.097306+00:00"
+  },
+  {
+   "config": "tsmom_12m_hold_21d",
+   "at": "2026-10-01T18:00:08.097324+00:00"
+  },
+  {
+   "config": "vol_regime_long_hold_21d",
+   "at": "2026-10-01T18:00:08.097328+00:00"
+  },
+  {
+   "config": "trend_200d_hold_21d",
+   "at": "2026-10-01T18:00:08.097331+00:00"
   }
  ],
- "total_examined": 8,
+ "total_examined": 12,
  "budget": 20,
- "remaining": 12
+ "remaining": 8
 }

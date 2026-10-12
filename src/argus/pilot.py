@@ -19,7 +19,15 @@ from . import critic
 from .trading import derive_exits
 
 # The playbook: refuse setups with a proven losing record.
-PLAYBOOK_MIN_TRADES = 5      # a setup earns a verdict only after this many
+# Raised 5 -> 12 on 2026-10-08. At 5, a live run could veto a far larger
+# backtest on nothing: 'long|trend-up|breakout-above-resistance' was banned
+# on 0W/5L while its backtest ran 52/135 (38.5%) and POSITIVE (+0.34%) - the
+# only positive line in the table. At a true 38.5% rate, 0-for-5 comes up
+# 8.8% of the time, so that ban was noise with a veto. Twelve is the point
+# where a live record is saying something a 135-trade backtest is not. The
+# bans resting on real evidence (short|trend-down|mid-range at 3W/10L over
+# 13) are unaffected.
+PLAYBOOK_MIN_TRADES = 12     # a setup earns a verdict only after this many
 PLAYBOOK_MAX_WIN_RATE = 0.35  # below this (and net-negative) it's refused
 
 # Scout tier (learn mode): signals below the money bar but above this

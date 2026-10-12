@@ -204,6 +204,11 @@ def analyse(d: dict, settings: dict):
                             "already shown to have no edge.")
 
         payload = {k: v for k, v in d.items() if k != "generated_at"}
+        # veto_counts is keyed by (check_name, severity) for the renderer,
+        # and json.dumps refuses tuple keys — which silently skipped this
+        # whole analysis on every send until 2026-09-28. Flatten it here.
+        payload["veto_counts"] = {f"{name} ({sev})": n for (name, sev), n
+                                  in d["veto_counts"].items()}
         client = anthropic.Anthropic(api_key=key, timeout=180.0, max_retries=1)
         r = client.messages.parse(
             model="claude-opus-5",
