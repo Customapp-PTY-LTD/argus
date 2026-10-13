@@ -33,8 +33,10 @@ ORDER = [
     ("brain_state", "symbol"),
     ("playbook", "setup_key"),
     ("trades", "id"),
-    ("decisions", "id"),
+    # signals BEFORE decisions and reviews: both carry signal_id as a
+    # foreign key, so loading them first fails on 23503.
     ("signals", "id"),
+    ("decisions", "id"),
     ("reviews", "id"),
     ("account_snapshots", "id"),
     ("commands", "id"),
