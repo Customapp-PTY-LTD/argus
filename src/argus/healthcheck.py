@@ -1,0 +1,206 @@
+"""Daily health check: is the broker reachable, and will it still be tomorrow?
+
+Two layers fail independently and need telling apart:
+
+  MetaApi  - the cloud bridge. Its token is a 90-day JWT, so the single
+             most likely way this bot dies quietly is the token lapsing
+             while everything else keeps running and failing.
+  Exness   - the broker behind it. On 2026-09-07 Exness deactivated the
+             demo after ~21 days idle; restoring it did not bring the
+             login back and a fresh demo was needed. MetaApi reports that
+             as "not able to connect to your broker" - a different fault
+             from an expired token, needing a different fix.
+
+Emails ONLY when something is wrong or about to be. A check that mails
+every day is a check you stop reading.
+
+MetaApi is genuinely flaky - one log sample showed 840 connection attempts
+for 172 successful connects - so a single timeout is not an incident. The
+broker probe retries before it will cry wolf.
+
+Run:  python -m argus healthcheck [--dry-run] [--force-email]
+Exit: 0 healthy, 1 degraded (email sent)
+"""
+
+import argparse
+import asyncio
+import base64
+import datetime
+import json
+
+from . import config
+from .broker.metaapi_client import BrokerError, MetaApiBroker
+from .report import send
+from .storage.supabase_client import SupabaseClient
+
+TOKEN_WARN_DAYS = 21        # start nagging three weeks out
+TOKEN_CRIT_DAYS = 7
+BROKER_TRIES = 3            # MetaApi flakiness: never alert on one timeout
+HEARTBEAT_STALE_MIN = 15
+
+
+def _utc_now():
+    return datetime.datetime.now(datetime.timezone.utc)
+
+
+def token_expiry(token: str):
+    """Days until the MetaApi JWT expires, or None if it cannot be read."""
+    try:
+        p = token.split(".")[1]
+        p += "=" * (-len(p) % 4)
+        claims = json.loads(base64.urlsafe_b64decode(p))
+        exp = datetime.datetime.fromtimestamp(claims["exp"], datetime.timezone.utc)
+        return exp, (exp - _utc_now()).days
+    except Exception:
+        return None, None
+
+
+async def probe_broker(settings: dict) -> dict:
+    """Connect for real. Distinguishes 'MetaApi down' from 'broker gone'."""
+    cfg = settings.get("metaapi") or {}
+    if not cfg.get("token") or not cfg.get("account_id"):
+        return {"ok": False, "layer": "config",
+                "detail": "no MetaApi token or account_id in settings"}
+    last = None
+    for attempt in range(1, BROKER_TRIES + 1):
+        broker = MetaApiBroker(cfg["token"], cfg["account_id"])
+        try:
+            info = await broker.connect()
+            return {"ok": True, "attempt": attempt,
+                    "login": info.get("login"), "server": info.get("server"),
+                    "currency": info.get("currency"), "equity": info.get("equity"),
+                    "balance": info.get("balance")}
+        except BrokerError as e:
+            last = str(e)
+        except Exception as e:
+            last = f"{type(e).__name__}: {e}"
+        if attempt < BROKER_TRIES:
+            await asyncio.sleep(10 * attempt)
+    # Which layer failed? The broker-side message is distinctive.
+    low = (last or "").lower()
+    layer = "exness" if ("not able to connect to your broker" in low
+                         or "broker" in low and "connect" in low) else "metaapi"
+    return {"ok": False, "layer": layer, "detail": last,
+            "attempts": BROKER_TRIES}
+
+
+def check(settings: dict) -> dict:
+    out = {"at": _utc_now().isoformat(), "problems": [], "notes": []}
+
+    exp, days = token_expiry((settings.get("metaapi") or {}).get("token", ""))
+    out["token_expires"] = exp.isoformat() if exp else None
+    out["token_days_left"] = days
+    if days is None:
+        out["problems"].append("MetaApi token could not be decoded - is it valid?")
+    elif days <= 0:
+        out["problems"].append(
+            f"MetaApi token EXPIRED on {exp:%Y-%m-%d}. The bot cannot trade "
+            f"until a new token is issued at app.metaapi.cloud and written to "
+            f"/argus/settings_toml in SSM.")
+    elif days <= TOKEN_CRIT_DAYS:
+        out["problems"].append(
+            f"MetaApi token expires in {days} days ({exp:%Y-%m-%d}). Renew now.")
+    elif days <= TOKEN_WARN_DAYS:
+        out["problems"].append(
+            f"MetaApi token expires in {days} days ({exp:%Y-%m-%d}).")
+
+    probe = asyncio.run(probe_broker(settings))
+    out["broker"] = probe
+    if not probe["ok"]:
+        if probe["layer"] == "exness":
+            out["problems"].append(
+                f"EXNESS unreachable after {probe.get('attempts')} attempts. The "
+                f"demo account may have been deactivated for idleness, which "
+                f"happened on 2026-09-07 and needed a fresh demo - restoring the "
+                f"old one did not work. Detail: {probe['detail']}")
+        else:
+            out["problems"].append(
+                f"MetaApi unreachable after {probe.get('attempts')} attempts "
+                f"({probe['layer']}): {probe['detail']}")
+    else:
+        out["notes"].append(
+            f"broker ok on attempt {probe['attempt']}: {probe['login']}@"
+            f"{probe['server']} {probe['currency']} equity "
+            f"{probe['equity']:,.2f}")
+
+    try:
+        sb = SupabaseClient(settings["supabase"]["url"],
+                            settings["supabase"]["service_role_key"])
+        row = sb.select_one("bot_status", {"id": 1}, "state,last_heartbeat") or {}
+        hb = row.get("last_heartbeat")
+        if hb:
+            age = (_utc_now() - datetime.datetime.fromisoformat(
+                hb.replace("Z", "+00:00"))).total_seconds() / 60
+            out["heartbeat_age_min"] = round(age, 1)
+            out["state"] = row.get("state")
+            if age > HEARTBEAT_STALE_MIN:
+                out["problems"].append(
+                    f"runner heartbeat is {age:.0f} minutes old (state="
+                    f"{row.get('state')}) - the service may be wedged.")
+            else:
+                out["notes"].append(
+                    f"runner alive, heartbeat {age:.1f} min old, state={row.get('state')}")
+    except Exception as e:
+        out["problems"].append(f"could not read bot_status: {type(e).__name__}: {e}")
+
+    out["healthy"] = not out["problems"]
+    return out
+
+
+def render(r: dict) -> str:
+    rows = "".join(
+        f'<tr><td style="padding:6px 0;color:#b3261e">{p}</td></tr>'
+        for p in r["problems"])
+    notes = "".join(
+        f'<tr><td style="padding:4px 0;color:#5f6368">{n}</td></tr>'
+        for n in r["notes"])
+    return f"""<div style="font-family:-apple-system,Segoe UI,sans-serif;max-width:620px">
+<h2 style="margin:0 0 4px">argus broker check</h2>
+<div style="color:#5f6368;font-size:13px">{r['at'][:19]} UTC</div>
+<table style="width:100%;border-collapse:collapse;margin-top:14px">{rows}</table>
+<hr style="border:0;border-top:1px solid #e0e0e0;margin:16px 0">
+<table style="width:100%;border-collapse:collapse;font-size:13px">{notes}</table>
+<div style="margin-top:14px;font-size:12px;color:#5f6368">
+Token expires {str(r.get('token_expires'))[:10]} ({r.get('token_days_left')} days).
+Sent only when something needs attention.</div></div>"""
+
+
+def run(dry_run: bool = False, force_email: bool = False) -> int:
+    settings = config.load()
+    r = check(settings)
+    print(json.dumps({k: v for k, v in r.items() if k != "broker"}, indent=1))
+    print(f"broker: {r['broker']}")
+    if r["healthy"] and not force_email:
+        print("healthy - no email sent")
+        return 0
+    # A token with three weeks left is a warning, not an outage. Saying
+    # FAILED for both teaches you to ignore the word.
+    down = not r["broker"]["ok"] or (r.get("token_days_left") or 1) <= 0
+    if down:
+        what = ("EXNESS DOWN" if r["broker"].get("layer") == "exness"
+                else "METAAPI DOWN" if not r["broker"]["ok"]
+                else "TOKEN EXPIRED")
+        subject = f"argus: {what} - {r['problems'][0][:60]}"
+    elif r["problems"]:
+        subject = f"argus: action needed - {r['problems'][0][:70]}"
+    else:
+        subject = "argus: broker check OK"
+    if dry_run:
+        print(f"\n[dry run] would send: {subject}")
+        return 0 if r["healthy"] else 1
+    send(settings, subject, render(r))
+    print(f"\nemail sent: {subject}")
+    return 0 if r["healthy"] else 1
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="daily broker health check")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--force-email", action="store_true",
+                    help="send even when healthy (to test delivery)")
+    a = ap.parse_args()
+    raise SystemExit(run(dry_run=a.dry_run, force_email=a.force_email))
+
+
+if __name__ == "__main__":
+    main()

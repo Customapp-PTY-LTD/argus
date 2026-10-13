@@ -63,9 +63,12 @@ chown -R argus:argus "$APP"
 install -m 644 "$APP/deploy/argus-runner.service" /etc/systemd/system/
 install -m 644 "$APP/deploy/argus-report.service" /etc/systemd/system/
 install -m 644 "$APP/deploy/argus-report.timer"   /etc/systemd/system/
+install -m 644 "$APP/deploy/argus-healthcheck.service" /etc/systemd/system/
+install -m 644 "$APP/deploy/argus-healthcheck.timer"   /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now argus-runner.service
 systemctl enable --now argus-report.timer
+systemctl enable --now argus-healthcheck.timer
 
 # ── log rotation ────────────────────────────────────────────────────────
 # Non-negotiable on a shared box: the Mac's runner.log reached 3.8 GB

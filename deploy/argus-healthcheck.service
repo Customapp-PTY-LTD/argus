@@ -1,0 +1,15 @@
+[Unit]
+Description=argus broker health check (MetaApi token + Exness reachability)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=argus
+WorkingDirectory=/opt/argus/src
+ExecStart=/opt/argus/.venv/bin/python -u -m argus healthcheck
+# Exit 1 means "degraded, email sent" - that is the check working, not the
+# unit failing, so systemd should not mark it failed and suppress it.
+SuccessExitStatus=0 1
+StandardOutput=append:/var/log/argus/healthcheck.log
+StandardError=append:/var/log/argus/healthcheck.log

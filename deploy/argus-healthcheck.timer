@@ -1,0 +1,14 @@
+[Unit]
+Description=argus broker check, daily before the US open
+
+[Timer]
+# 11:00 UTC is ahead of the 13:30 cash open, so a dead token or a
+# deactivated demo is found before the session it would ruin, not after.
+# Every day, not just market days: a token lapses on a Saturday just as
+# happily, and the warning window is what makes it harmless.
+OnCalendar=*-*-* 11:00:00 UTC
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

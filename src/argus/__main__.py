@@ -103,6 +103,13 @@ def main():
                                   "(^GSPC/^NDX/^DJI) instead of the broker's "
                                   "short CFD archive")
 
+    hc_parser = sub.add_parser(
+        "healthcheck", help="daily broker check: MetaApi token + Exness "
+                            "reachability; emails only on failure")
+    hc_parser.add_argument("--dry-run", action="store_true")
+    hc_parser.add_argument("--force-email", action="store_true",
+                           help="send even when healthy, to test delivery")
+
     rep_parser = sub.add_parser(
         "daily-report", help="email the day's state via Resend")
     rep_parser.add_argument("--dry-run", action="store_true",
@@ -122,6 +129,11 @@ def main():
         from . import report
         report.run(dry_run=args.dry_run, no_ai=args.no_ai)
         return
+
+    if args.command == "healthcheck":
+        from . import healthcheck
+        raise SystemExit(healthcheck.run(dry_run=args.dry_run,
+                                         force_email=args.force_email))
 
     if args.command == "gate":
         from .backtest import gate
