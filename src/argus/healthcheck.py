@@ -33,8 +33,11 @@ from .broker.metaapi_client import BrokerError, MetaApiBroker
 from .report import send
 from .storage.supabase_client import SupabaseClient
 
-TOKEN_WARN_DAYS = 21        # start nagging three weeks out
-TOKEN_CRIT_DAYS = 7
+# Mail on these day-counts only (user, 2026-10-13). A daily nag from three
+# weeks out is noise you filter, and then the one that matters is filtered
+# too. Silent otherwise; expiry itself always alerts.
+TOKEN_ALERT_DAYS = (7, 5, 3, 2, 1)
+TOKEN_CRIT_DAYS = 3         # wording turns urgent at and below this
 BROKER_TRIES = 3            # MetaApi flakiness: never alert on one timeout
 HEARTBEAT_STALE_MIN = 15
 
@@ -97,12 +100,17 @@ def check(settings: dict) -> dict:
             f"MetaApi token EXPIRED on {exp:%Y-%m-%d}. The bot cannot trade "
             f"until a new token is issued at app.metaapi.cloud and written to "
             f"/argus/settings_toml in SSM.")
-    elif days <= TOKEN_CRIT_DAYS:
+    elif days in TOKEN_ALERT_DAYS:
+        urgency = ("Renew TODAY." if days <= TOKEN_CRIT_DAYS
+                   else "Renew this week.")
         out["problems"].append(
-            f"MetaApi token expires in {days} days ({exp:%Y-%m-%d}). Renew now.")
-    elif days <= TOKEN_WARN_DAYS:
-        out["problems"].append(
-            f"MetaApi token expires in {days} days ({exp:%Y-%m-%d}).")
+            f"MetaApi token expires in {days} "
+            f"day{'s' if days != 1 else ''} ({exp:%Y-%m-%d}). {urgency}")
+    else:
+        # Tracked and reported in the body, but not a reason to mail.
+        out["notes"].append(
+            f"MetaApi token has {days} days left (expires {exp:%Y-%m-%d}); "
+            f"next reminder at {max([d for d in TOKEN_ALERT_DAYS if d < days], default=0)} days")
 
     probe = asyncio.run(probe_broker(settings))
     out["broker"] = probe
