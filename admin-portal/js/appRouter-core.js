@@ -18,14 +18,14 @@ var _appRouter = (function () {
         // dev and demo ALWAYS look at the demo-account project. Anon key is
         // public by design (RLS enforces access).
         dev: {
-            projectRef: 'wyiapfxzzyzzacbqxiwq',
-            url: 'https://wyiapfxzzyzzacbqxiwq.supabase.co',
-            anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind5aWFwZnh6enl6emFjYnF4aXdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU5ODMxOTksImV4cCI6MjEwMTU1OTE5OX0.tw8yiCKssbMEKAhi7JwyOscN5EaSk-btz3JgDu4n_gY'
+            projectRef: 'lbjpfocprggmfenaivhk',
+            url: 'https://lbjpfocprggmfenaivhk.supabase.co',
+            anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxianBmb2NwcmdnbWZlbmFpdmhrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE4ODE4MjgsImV4cCI6MjEwNzQ1NzgyOH0.Rxzo4MEakgUVJOLzvyzNQVA0x5xKQKOpPViQMRZEd5o'
         },
         demo: {
-            projectRef: 'wyiapfxzzyzzacbqxiwq',
-            url: 'https://wyiapfxzzyzzacbqxiwq.supabase.co',
-            anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind5aWFwZnh6enl6emFjYnF4aXdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU5ODMxOTksImV4cCI6MjEwMTU1OTE5OX0.tw8yiCKssbMEKAhi7JwyOscN5EaSk-btz3JgDu4n_gY'
+            projectRef: 'lbjpfocprggmfenaivhk',
+            url: 'https://lbjpfocprggmfenaivhk.supabase.co',
+            anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxianBmb2NwcmdnbWZlbmFpdmhrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE4ODE4MjgsImV4cCI6MjEwNzQ1NzgyOH0.Rxzo4MEakgUVJOLzvyzNQVA0x5xKQKOpPViQMRZEd5o'
         },
         // The money era. Deliberately empty until the Stage 7 go-live gate
         // passes — an unprovisioned prod cannot look at anything.

@@ -22,7 +22,7 @@ validated per surface and modules read them as tokens, so new themes only
 touch that one file plus a ThemeManager entry.
 
 **The portal is live** against the shared Supabase project (`Argus`,
-`wyiapfxzzyzzacbqxiwq`): bot state, risk settings, signals, trades, backtests
+`lbjpfocprggmfenaivhk`): bot state, risk settings, signals, trades, backtests
 and account snapshots all come from the database. The bot writes with the
 service role key; the portal reads with the anon key (RLS enforced). The
 mock dataset in `data-functions.js` only serves when no backend is configured
