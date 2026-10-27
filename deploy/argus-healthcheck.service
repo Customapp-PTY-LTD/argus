@@ -10,6 +10,8 @@ WorkingDirectory=/opt/argus/src
 ExecStart=/opt/argus/.venv/bin/python -u -m argus healthcheck
 # Exit 1 means "degraded, email sent" - that is the check working, not the
 # unit failing, so systemd should not mark it failed and suppress it.
+# Exit 2 means "degraded and the email could NOT be sent" - deliberately not
+# listed below, so it shows as a failed unit instead of passing for an alert.
 SuccessExitStatus=0 1
 StandardOutput=append:/var/log/argus/healthcheck.log
 StandardError=append:/var/log/argus/healthcheck.log
