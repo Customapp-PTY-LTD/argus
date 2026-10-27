@@ -22,11 +22,22 @@ import signal
 import time
 
 from . import pilot
+from .alerts import BrokerWatch
 from .analysis import TrendAnalyzer
 from .news import NewsIngestor
 from .news.calendar import EconCalendar
 from .broker.metaapi_client import BrokerError, MetaApiBroker
+from .report import send
 from .storage.supabase_client import SupabaseClient, SupabaseError
+
+# Consecutive failing broker cycles before the connection is dropped and
+# rebuilt through the start-up path (an undeployed MetaApi account needs a
+# fresh deploy + connect). Dropped in-process rather than by exiting for a
+# systemd respawn: a respawn would reset the outage clock in BrokerWatch and
+# send a second "down" email for the same incident.
+BROKER_ERRS_BEFORE_RECONNECT = 20
+RECONNECT_EVERY_S = 120       # while there is no broker: retry this often...
+RECONNECT_MAX_S = 900         # ...backing off to this, so a long outage is quiet
 
 
 def _utc_now() -> str:
@@ -52,8 +63,13 @@ class Runner:
         # learning passes are seeded so they first fire a full period into
         # the run instead of on every restart.
         now = time.monotonic()
-        self._last_due = {"self_tune": now, "learn": now}
+        self._last_due = {"self_tune": now, "learn": now, "reconnect": now}
         self._broker_strikes = 0
+        self._broker_errs = 0
+        self._watch = BrokerWatch()
+        cfg = settings.get("metaapi") or {}
+        self._has_broker_creds = bool(cfg.get("token") and cfg.get("account_id"))
+        self._reconnect_wait = RECONNECT_EVERY_S
 
     def _due(self, name: str, seconds: float) -> bool:
         now = time.monotonic()
@@ -76,9 +92,49 @@ class Runner:
             info = await self._broker.connect()
             print(f"broker connected: {info.get('login')}@{info.get('server')} "
                   f"{info.get('currency')} equity={info.get('equity'):,.2f}")
-        except BrokerError as e:
-            print(f"broker unavailable ({e}) — running as status heartbeat only")
+            await self._notify(self._watch.ok())
+        except Exception as e:
+            # Any type, not just BrokerError: the SDK raises its own
+            # (ForbiddenException when MetaApi credits run out) and an uncaught
+            # one here crash-looped the runner ~2,800 times on 2026-10-27 with
+            # no heartbeat and no email. Degrade instead; run() retries.
+            detail = f"{type(e).__name__}: {e}"
+            print(f"broker unavailable ({detail}) — running as status heartbeat "
+                  f"only, will retry every {RECONNECT_EVERY_S}s")
             self._broker = None
+            await self._notify(self._watch.fail(detail))
+
+    async def _reconnect(self) -> None:
+        """Retry the start-up connect while there is no broker, with a hard
+        timeout (a wedged SDK call must never freeze the heartbeat) and a
+        backoff so a days-long outage retries quietly."""
+        try:
+            await asyncio.wait_for(self._connect_broker(), timeout=120)
+        except (asyncio.TimeoutError, TimeoutError):
+            print("  broker reconnect timed out")
+            self._broker = None
+            await self._notify(self._watch.fail("broker reconnect timed out"))
+        if self._broker is None:
+            self._reconnect_wait = min(self._reconnect_wait * 2, RECONNECT_MAX_S)
+        else:
+            self._reconnect_wait = RECONNECT_EVERY_S
+
+    async def _notify(self, message) -> None:
+        """Send an alert from alerts.BrokerWatch (None = nothing to say).
+
+        Off the event loop (blocking urllib), and SystemExit is caught on
+        purpose: report.send() signals a missing key or a Resend rejection by
+        SystemExit, which `except Exception` does not catch - a failed email
+        must never take the runner down.
+        """
+        if not message:
+            return
+        subject, html = message
+        try:
+            await asyncio.to_thread(send, self._settings, subject, html)
+            print(f"  alert sent: {subject}")
+        except (Exception, SystemExit) as e:
+            print(f"  ALERT NOT SENT ({subject}): {e}")
 
     def _beat_status(self) -> tuple[str, dict]:
         rules = self._supabase.select_one("risk_settings", {"id": 1}) or {}
@@ -118,7 +174,9 @@ class Runner:
             "state": state,
             "last_heartbeat": now,
             "updated_at": now,
-            "broker_connected": self._broker is not None,
+            # "An object exists" is not "connected": the old flag stayed True
+            # through an outage because nothing cleared it.
+            "broker_connected": self._broker is not None and not self._watch.failing,
             "news_feed_connected": self._news_ok,
         })
         return state, rules
@@ -826,14 +884,38 @@ class Runner:
                                 self._broker_work(rules, instruments),
                                 timeout=120)
                             self._broker_strikes = 0
+                            self._broker_errs = 0
+                            self._reconnect_wait = RECONNECT_EVERY_S
+                            await self._notify(self._watch.ok())
                         except (asyncio.TimeoutError, TimeoutError):
                             self._broker_strikes += 1
                             print(f"  broker cycle timed out "
                                   f"({self._broker_strikes}/3)")
+                            await self._notify(
+                                self._watch.fail("broker cycle timed out"))
                             if self._broker_strikes >= 3:
                                 print("  broker wedged — standing down for "
                                       "a clean respawn")
                                 return
+                        except SupabaseError:
+                            raise   # a database blip is not a broker outage
+                        except Exception as e:
+                            # BrokerError or an SDK exception - e.g. the
+                            # account was undeployed when MetaApi credits ran
+                            # out. _snapshot_if_moved calls the broker every
+                            # cycle, so a dead broker always lands here.
+                            self._broker_errs += 1
+                            await self._notify(self._watch.fail(
+                                f"{type(e).__name__}: {e}"))
+                            if self._broker_errs >= BROKER_ERRS_BEFORE_RECONNECT:
+                                print("  broker failing — dropping the "
+                                      "connection to redeploy and reconnect")
+                                self._broker = None
+                                self._broker_errs = 0
+                            raise
+                    elif (self._has_broker_creds
+                          and self._due("reconnect", self._reconnect_wait)):
+                        await self._reconnect()
                     # Economic calendar: refresh ~every 4h; the event guard
                     # is recomputed on analysis cycles so the pilot stands
                     # aside around high-impact releases.

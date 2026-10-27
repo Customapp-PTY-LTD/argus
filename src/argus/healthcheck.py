@@ -19,7 +19,13 @@ for 172 successful connects - so a single timeout is not an incident. The
 broker probe retries before it will cry wolf.
 
 Run:  python -m argus healthcheck [--dry-run] [--force-email]
-Exit: 0 healthy, 1 degraded (email sent)
+Exit: 0 healthy, 1 degraded (email sent), 2 degraded and the email could NOT
+be sent (the systemd unit shows failed - a silent alert is the worst outcome)
+
+This is the once-a-day backstop. The runner itself emails within ~10 minutes of
+the broker going down (alerts.BrokerWatch); this check also covers what the
+runner cannot see from inside - a wedged service, a dead token, and the
+credits_until countdown.
 """
 
 import argparse
@@ -29,6 +35,7 @@ import datetime
 import json
 
 from . import config
+from .alerts import classify, credits_days_left
 from .broker.metaapi_client import BrokerError, MetaApiBroker
 from .report import send
 from .storage.supabase_client import SupabaseClient
@@ -79,10 +86,10 @@ async def probe_broker(settings: dict) -> dict:
             last = f"{type(e).__name__}: {e}"
         if attempt < BROKER_TRIES:
             await asyncio.sleep(10 * attempt)
-    # Which layer failed? The broker-side message is distinctive.
-    low = (last or "").lower()
-    layer = "exness" if ("not able to connect to your broker" in low
-                         or "broker" in low and "connect" in low) else "metaapi"
+    # Which layer failed? credits | token | exness | metaapi (see alerts.classify).
+    # Credits show as ForbiddenException "please top up your account" when the
+    # deploy call is refused - seen in runner.log 2026-10-27.
+    layer = classify(last)[0]
     return {"ok": False, "layer": layer, "detail": last,
             "attempts": BROKER_TRIES}
 
@@ -112,10 +119,38 @@ def check(settings: dict) -> dict:
             f"MetaApi token has {days} days left (expires {exp:%Y-%m-%d}); "
             f"next reminder at {max([d for d in TOKEN_ALERT_DAYS if d < days], default=0)} days")
 
+    # MetaApi credits: no balance endpoint we could confirm, so the warning is
+    # a date the user records after each top-up ([metaapi] credits_until).
+    # Same 7/5/3/2/1 countdown as the token; silent when not configured.
+    until, cdays = credits_days_left(settings)
+    out["credits_until"] = until.isoformat() if until else None
+    out["credits_days_left"] = cdays
+    if until is None:
+        out["notes"].append(
+            "no [metaapi] credits_until set - no early warning before MetaApi "
+            "credits run out (the runner still emails once it is down)")
+    elif cdays <= 0:
+        out["problems"].append(
+            f"MetaApi credits were due to run out on {until:%Y-%m-%d}. Top up at "
+            f"app.metaapi.cloud, then set credits_until in /argus/settings_toml "
+            f"(ignore this if you already topped up and only the date is stale).")
+    elif cdays in TOKEN_ALERT_DAYS:
+        urgency = "Top up TODAY." if cdays <= TOKEN_CRIT_DAYS else "Top up this week."
+        out["problems"].append(
+            f"MetaApi credits are due to run out in {cdays} "
+            f"day{'s' if cdays != 1 else ''} ({until:%Y-%m-%d}). {urgency} Then "
+            f"update credits_until in /argus/settings_toml.")
+    else:
+        out["notes"].append(
+            f"MetaApi credits last until {until:%Y-%m-%d} ({cdays} days)")
+
     probe = asyncio.run(probe_broker(settings))
     out["broker"] = probe
     if not probe["ok"]:
-        if probe["layer"] == "exness":
+        if probe["layer"] in ("credits", "token"):
+            out["problems"].append(
+                f"{classify(probe['detail'])[1]} Detail: {probe['detail']}")
+        elif probe["layer"] == "exness":
             out["problems"].append(
                 f"EXNESS unreachable after {probe.get('attempts')} attempts. The "
                 f"demo account may have been deactivated for idleness, which "
@@ -185,9 +220,10 @@ def run(dry_run: bool = False, force_email: bool = False) -> int:
     # FAILED for both teaches you to ignore the word.
     down = not r["broker"]["ok"] or (r.get("token_days_left") or 1) <= 0
     if down:
-        what = ("EXNESS DOWN" if r["broker"].get("layer") == "exness"
-                else "METAAPI DOWN" if not r["broker"]["ok"]
-                else "TOKEN EXPIRED")
+        what = ({"exness": "EXNESS DOWN",
+                 "credits": "METAAPI CREDITS EXHAUSTED",
+                 "token": "METAAPI TOKEN REJECTED"}.get(r["broker"].get("layer"))
+                or ("METAAPI DOWN" if not r["broker"]["ok"] else "TOKEN EXPIRED"))
         subject = f"argus: {what} - {r['problems'][0][:60]}"
     elif r["problems"]:
         subject = f"argus: action needed - {r['problems'][0][:70]}"
@@ -196,7 +232,16 @@ def run(dry_run: bool = False, force_email: bool = False) -> int:
     if dry_run:
         print(f"\n[dry run] would send: {subject}")
         return 0 if r["healthy"] else 1
-    send(settings, subject, render(r))
+    try:
+        send(settings, subject, render(r))
+    except SystemExit as e:
+        # report.send() reports a missing key or a Resend rejection by
+        # SystemExit(message), i.e. exit status 1 - which the unit's
+        # SuccessExitStatus=0 1 reads as "degraded, email sent". A failed alert
+        # must not look like a delivered one, so it gets its own status (2),
+        # which the unit does NOT whitelist and so shows as failed.
+        print(f"\nALERT NOT SENT: {subject}\n{e}")
+        return 2
     print(f"\nemail sent: {subject}")
     return 0 if r["healthy"] else 1
 

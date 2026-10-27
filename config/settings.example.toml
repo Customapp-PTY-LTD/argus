@@ -24,6 +24,11 @@ account_id = ""
 # does not cover account deployment. See decision log 2026-08-06.
 account_id = ""
 token = ""
+# Optional early warning: the date MetaApi credits run out (read it off the
+# MetaApi billing page after each top-up). The daily healthcheck counts down
+# 7/5/3/2/1 days to it, like the token. Unset = no early warning; the runner
+# still emails ~10 minutes after the broker goes down.
+# credits_until = 2026-11-26
 
 # Risk parameters (risk %, daily loss cap, instruments, kill switch) live in
 # the shared database (risk_settings table) and are edited from the admin
