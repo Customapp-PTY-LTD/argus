@@ -22,7 +22,13 @@ ALL_INSTRUMENTS = ["US500m", "USTECm", "US30m"]
 
 FEEDS = [
     ("CNBC Markets", "https://www.cnbc.com/id/20910258/device/rss/rss.html"),
-    ("Yahoo Finance", "https://finance.yahoo.com/news/rssindex"),
+    # finance.yahoo.com/news/rssindex (and /rss/topstories, /rss/) 404 since
+    # at least 2026-10-27 - Yahoo retired them, so every poll logged
+    # "HTTP Error 404". The per-ticker headline feed still serves fresh
+    # RSS (checked 2026-10-28); ^GSPC is the S&P 500, the book argus trades.
+    # Same feed NAME on purpose: signals.source stays continuous.
+    ("Yahoo Finance",
+     "https://feeds.finance.yahoo.com/rss/2.0/headline?s=%5EGSPC&region=US&lang=en-US"),
     ("MarketWatch", "https://feeds.content.dowjones.io/public/rss/mw_topstories"),
 ]
 
