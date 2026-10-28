@@ -8,6 +8,8 @@ wrong:
   inverted_rr        2026-09-09: stop 27pts, target 18pts. Risking 1.5x
                      what you're trying to make needs a 60% hit rate just
                      to break even, and it's a static config fact.
+  rr_band            2026-10-28 (user): the target must sit between 2x and
+                     5x the stop. The live geometry had been a flat 1.5x.
   stop_inside_noise  the same day the Dow ranged 380 points and fell 266;
                      a 27-point stop is 7% of that range, so a correct
                      short was stopped by an ordinary pullback. 7 of 9
@@ -54,6 +56,13 @@ ONE_WAY_RATIO = 0.80
 # are enough of them to mean anything.
 EXPECTANCY_WINDOW = 30
 EXPECTANCY_MIN_N = 15
+# Reward:risk band (user, 2026-10-28): the target is never nearer than 2x
+# the stop nor farther than 5x. pilot.target_ratio picks the number inside
+# it; this is the check that no trade leaves outside it. The tolerance
+# absorbs the broker-digit rounding of the two prices (1.9996 is 2).
+RR_MIN = 2.0
+RR_MAX = 5.0
+RR_TOLERANCE = 0.01
 
 
 def _utc_now() -> str:
@@ -147,6 +156,22 @@ def _inverted_rr(price, stop_loss, take_profit):
             f"{risk / (risk + reward):.0%} hit rate just to break even",
             {"risk_pts": round(risk, 2), "reward_pts": round(reward, 2),
              "ratio": round(risk / reward, 3)})
+    return None
+
+
+def _rr_band(price, stop_loss, take_profit):
+    risk = abs(price - stop_loss)
+    reward = abs(take_profit - price)
+    if not risk or not reward or risk >= reward:
+        return None   # inverted_rr already speaks for these
+    ratio = reward / risk
+    if ratio < RR_MIN - RR_TOLERANCE or ratio > RR_MAX + RR_TOLERANCE:
+        return Finding(
+            "rr_band", BLOCK,
+            f"target is {ratio:.2f}x the stop ({reward:.1f} pts against "
+            f"{risk:.1f}) - the allowed band is {RR_MIN:g}x to {RR_MAX:g}x",
+            {"risk_pts": round(risk, 2), "reward_pts": round(reward, 2),
+             "ratio": round(ratio, 3), "min": RR_MIN, "max": RR_MAX})
     return None
 
 
@@ -294,6 +319,7 @@ def review_trade(supabase, rules: dict, *, symbol: str, side: str, price: float,
     checks = [
         _stale_brain(supabase, symbol),
         _inverted_rr(price, stop_loss, take_profit),
+        _rr_band(price, stop_loss, take_profit),
         _stop_inside_noise(supabase, symbol, price, stop_loss,
                            float(rules.get("critic_min_stop_atr") or 0)),
         _risk_vs_equity(price, stop_loss, lots, contract_size, equity,

@@ -12,6 +12,7 @@
 - Verified end to end: bot running → beacon lit in portal; kill switch → paused within one heartbeat; SIGTERM → standby; dead process → "stale - no heartbeat".
 - **Stage 1 gate PASSED (2026-08-06):** live prices + test trade opened/closed on demo `5054026237@MetaQuotes-Demo` through the MetaApi bridge (topped up ~$7). Portal tiles show the live $100k paper balance; broker chip green. See [stage-gates.md](stage-gates.md).
 - MetaApi credit burns per deployed account (~$10-15/mo) - watch the balance; exhaustion undeploys the account (probe fails Forbidden → top up, rerun). Since 2026-10-27 the runner emails ~10 min after the broker goes down and reconnects by itself after a top-up; set `[metaapi] credits_until` for an early warning (decision log 2026-10-27).
+- **Reward:risk band 2x-5x (2026-10-28):** pilot targets are 2x-5x the stop by conviction (was a flat 1.5x); the critic's `rr_band` refuses anything outside it. Stops unchanged. Not backtested (decision log 2026-10-28).
 
 - **Broker demo swap DONE (2026-08-06):** Exness demo `414117435@Exness-MT5Trial6` live through MetaApi; MetaQuotes account undeployed. Index trades work: first Dow trade (`US30m`) executed and closed via `python -m argus trade ...`.
 
