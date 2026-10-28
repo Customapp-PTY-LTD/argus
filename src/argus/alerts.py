@@ -86,6 +86,17 @@ def _recovered_message(down_s: float) -> tuple[str, str]:
                   "none"))
 
 
+def restart_message(reason: str) -> tuple[str, str]:
+    """The runner is about to exit so systemd restarts it (watchdog, or
+    repeated hung broker steps)."""
+    body = (f"{reason} It is exiting so the service restarts cleanly, which "
+            f"takes about ten seconds. Positions already open keep their "
+            f"broker-side stop and target. Details are in "
+            f"/var/log/argus/runner.log.")
+    return ("argus: runner was stuck - restarting itself",
+            _wrap("Runner stuck, restarting", "#b3261e", body, "watchdog"))
+
+
 class BrokerWatch:
     """Consecutive-failure tracker. fail()/ok() return an email to send, or None."""
 
