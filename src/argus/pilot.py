@@ -16,6 +16,7 @@ Discipline still binds, in code:
 import datetime
 
 from . import critic
+from .critic import RR_MAX, RR_MIN
 from .trading import derive_exits
 
 # The playbook: refuse setups with a proven losing record.
@@ -60,18 +61,34 @@ def log_skip_once(supabase, instrument: str, detail: str, signal_id=None,
     supabase.insert("decisions", row)
 
 
+def target_ratio(score: float | None, floor: float) -> float:
+    """Reward:risk for a trade at this conviction: RR_MIN at the weakest
+    conviction that can trade (`floor`), RR_MAX at 1.0, linear between.
+    Out-of-range or missing conviction clamps to the band, never outside it."""
+    span = 1.0 - floor
+    if score is None or span <= 0:
+        return RR_MIN
+    frac = min(1.0, max(0.0, (abs(score) - floor) / span))
+    return round(RR_MIN + (RR_MAX - RR_MIN) * frac, 2)
+
+
 def exits_for(rules: dict, symbol: str, side: str, price: float,
-              digits: int) -> tuple:
+              digits: int, ratio: float | None = None) -> tuple:
     """Exit prices: point-based per instrument when configured (the user's
-    scalping scale — S&P ~2pts, Dow/Nasdaq ~18pts), percent fallback."""
+    scalping scale — S&P ~2pts, Dow/Nasdaq ~18pts), percent fallback.
+    With `ratio` the STOP stays as configured and the target becomes that
+    multiple of it (user, 2026-10-28: reward:risk between 2 and 5); without
+    it the configured target is used."""
     pe = (rules.get("point_exits") or {}).get(symbol)
     if pe and pe.get("tp") and pe.get("sl"):
         d = 1 if side == "long" else -1
-        return (round(price - d * float(pe["sl"]), digits),
-                round(price + d * float(pe["tp"]), digits))
-    return derive_exits(side, price,
-                        float(rules.get("default_sl_pct") or 0.5),
-                        float(rules.get("default_tp_pct") or 0.75), digits)
+        sl_pts = float(pe["sl"])
+        tp_pts = sl_pts * ratio if ratio else float(pe["tp"])
+        return (round(price - d * sl_pts, digits),
+                round(price + d * tp_pts, digits))
+    sl_pct = float(rules.get("default_sl_pct") or 0.5)
+    tp_pct = sl_pct * ratio if ratio else float(rules.get("default_tp_pct") or 0.75)
+    return derive_exits(side, price, sl_pct, tp_pct, digits)
 
 
 def sized_lots(spec: dict, rules: dict) -> float:
@@ -146,7 +163,9 @@ async def execute_override(broker, supabase, rules: dict, instrument: str,
     digits = int(spec.get("digits", 2))
     quote = await broker.price(instrument)
     market_price = float(quote["ask"] if side == "long" else quote["bid"])
-    stop_loss, take_profit = exits_for(rules, instrument, side, market_price, digits)
+    stop_loss, take_profit = exits_for(
+        rules, instrument, side, market_price, digits,
+        ratio=target_ratio(brain_score, SCOUT_MIN_SCORE))
 
     result = await broker.market_order(instrument, side, lots, stop_loss, take_profit)
     position_id = str(result.get("positionId") or result.get("orderId"))
@@ -276,7 +295,15 @@ async def consider(broker, supabase, rules: dict, signal: dict) -> bool:
 
     quote = await broker.price(symbol)
     market_price = float(quote["ask"] if side == "long" else quote["bid"])
-    stop_loss, take_profit = exits_for(rules, symbol, side, market_price, digits)
+    # The lowest conviction that can trade is the scout floor when scouts
+    # are allowed, otherwise the money bar - that trade gets RR_MIN.
+    floor = SCOUT_MIN_SCORE if (
+        rules.get("scout_enabled", True)
+        and (rules.get("guard_mode") or "learn") == "learn") else min_score
+    floor = min(floor, min_score)
+    ratio = target_ratio(score, floor)
+    stop_loss, take_profit = exits_for(rules, symbol, side, market_price, digits,
+                                       ratio=ratio)
 
     # The critic gets the last word before money moves. It has no authority
     # of its own — it hands back facts, and a blocking one refuses here.
@@ -309,7 +336,8 @@ async def consider(broker, supabase, rules: dict, signal: dict) -> bool:
     tier = ('' if not (probation or scout) else
             ' (probation: banned setup, minimum size — testing its own ban)' if probation
             else ' (scout: below the money bar, minimum size — learning volume)')
-    reason = f"PILOT{tier}: {signal['summary']} (score {score:+.2f})"
+    reason = (f"PILOT{tier}: {signal['summary']} (score {score:+.2f}, "
+              f"target {ratio:.1f}x stop)")
     supabase.insert("decisions", {
         "instrument": symbol,
         "action": "open-long" if side == "long" else "open-short",

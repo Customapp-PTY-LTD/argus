@@ -19,10 +19,12 @@ Works without broker credentials too — degrades to a plain status heartbeat.
 import asyncio
 import datetime
 import signal
+import sys
 import time
 
 from . import pilot
-from .alerts import BrokerWatch
+from .alerts import BrokerWatch, restart_message
+from .watchdog import LoopWatchdog
 from .analysis import TrendAnalyzer
 from .news import NewsIngestor
 from .news.calendar import EconCalendar
@@ -38,6 +40,14 @@ from .storage.supabase_client import SupabaseClient, SupabaseError
 BROKER_ERRS_BEFORE_RECONNECT = 20
 RECONNECT_EVERY_S = 120       # while there is no broker: retry this often...
 RECONNECT_MAX_S = 900         # ...backing off to this, so a long outage is quiet
+# A trade attempt runs OUTSIDE the 120s guard around _broker_work. One hung
+# broker call there froze the whole runner at 18:00 UTC on 2026-10-27 - no
+# log line, no heartbeat for 17h, no respawn (systemd only restarts a dead
+# process). Each attempt now has its own ceiling, and three in a row stand
+# the runner down for a clean respawn. watchdog.py is the backstop for a call
+# that ignores cancellation.
+STEP_TIMEOUT_S = 90
+STEP_STRIKES_BEFORE_RESPAWN = 3
 
 
 def _utc_now() -> str:
@@ -66,6 +76,11 @@ class Runner:
         self._last_due = {"self_tune": now, "learn": now, "reconnect": now}
         self._broker_strikes = 0
         self._broker_errs = 0
+        self._step_strikes = 0
+        self._respawn = False
+        self._loop = None
+        self._watchdog = LoopWatchdog(on_wedge=self._tell_wedged,
+                                      diagnose=self._dump_tasks)
         self._watch = BrokerWatch()
         cfg = settings.get("metaapi") or {}
         self._has_broker_creds = bool(cfg.get("token") and cfg.get("account_id"))
@@ -461,7 +476,25 @@ class Runner:
         be visible in the portal, not buried in a terminal log."""
         symbol = signal_dict.get("symbol", "?")
         try:
-            await pilot.consider(self._broker, self._supabase, rules, signal_dict)
+            await asyncio.wait_for(
+                pilot.consider(self._broker, self._supabase, rules, signal_dict),
+                timeout=STEP_TIMEOUT_S)
+            self._step_strikes = 0
+        except (asyncio.TimeoutError, TimeoutError):
+            self._step_strikes += 1
+            print(f"  pilot attempt ({symbol}) timed out after {STEP_TIMEOUT_S}s "
+                  f"({self._step_strikes}/{STEP_STRIKES_BEFORE_RESPAWN}) - the "
+                  f"order may or may not have reached the broker")
+            try:
+                pilot.log_skip_once(
+                    self._supabase, symbol,
+                    (f"PILOT attempt timed out after {STEP_TIMEOUT_S}s at the "
+                     f"broker - the order may or may not have been placed; "
+                     f"check the broker's open positions"))
+            except SupabaseError:
+                pass
+            if self._step_strikes >= STEP_STRIKES_BEFORE_RESPAWN:
+                self._respawn = True
         except Exception as e:
             print(f"  pilot error ({symbol}): {e}")
             try:
@@ -471,6 +504,25 @@ class Runner:
                      f"— will retry while conviction holds"))
             except SupabaseError:
                 pass
+
+    def _tell_wedged(self, age_s: float) -> None:
+        """Watchdog thread: email that the loop stalled. Blocking send is
+        fine here - this is not the event loop, which is the stuck part."""
+        mins = max(1, round(age_s / 60))
+        subject, html = restart_message(
+            f"argus's main loop made no progress for {mins} minutes.")
+        send(self._settings, subject, html)
+        print(f"  alert sent: {subject}", flush=True)
+
+    def _dump_tasks(self, _age_s: float) -> None:
+        """Watchdog thread: print where every pending task is waiting, so the
+        next hang names the call that caused it."""
+        if self._loop is None:
+            return
+        for task in asyncio.all_tasks(self._loop):
+            print(f"WATCHDOG: pending task {task.get_name()}", flush=True)
+            task.print_stack(file=sys.stdout)
+        sys.stdout.flush()
 
     async def _standing_conviction_pass(self, rules: dict) -> None:
         # In learn mode the retry gate opens down to the SCOUT band — this
@@ -864,12 +916,18 @@ class Runner:
         signal.signal(signal.SIGINT, self._handle_stop)
         signal.signal(signal.SIGTERM, self._handle_stop)
 
+        # Started before the first connect: that call has no timeout of its
+        # own, and a hang there is the same silent freeze.
+        self._loop = asyncio.get_running_loop()
+        self._watchdog.pet()
+        self._watchdog.start()
         await self._connect_broker()
         print(f"argus runner lit — cycle every {self._interval}s (Ctrl-C to stand down)")
 
         try:
             while not self._stopping:
                 try:
+                    self._watchdog.pet()
                     self._cycle += 1
                     cycle_start = time.monotonic()
                     state, rules = self._beat_status()
@@ -946,6 +1004,13 @@ class Runner:
                     # re-considered from the live brain state.
                     if self._broker is not None and self._due("standing", 900):
                         await self._standing_conviction_pass(rules)
+                    if self._respawn:
+                        print("  trade attempts keep hanging at the broker — "
+                              "standing down for a clean respawn")
+                        await self._notify(restart_message(
+                            f"{STEP_STRIKES_BEFORE_RESPAWN} trade attempts in "
+                            f"a row hung at the broker."))
+                        return
                     # Stage 2: news ingestion every ~3 minutes. Log + grade
                     # only — news earns a trading trigger via its record.
                     if self._due("news", 180):
@@ -980,11 +1045,13 @@ class Runner:
                     # (launchd would respawn us, but a crash also wipes
                     # in-memory state like the extension tracker.)
                     print(f"  cycle error ({type(e).__name__}): {e}")
+                self._watchdog.pet()
                 for _ in range(self._interval * 4):
                     if self._stopping:
                         break
                     await asyncio.sleep(0.25)
         finally:
+            self._watchdog.stop()
             try:
                 now = _utc_now()
                 self._supabase.update("bot_status", {"id": 1}, {
