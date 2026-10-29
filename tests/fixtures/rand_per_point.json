@@ -1,0 +1,21 @@
+{
+  "_about": "One fixture for src/argus/money.py and admin-portal/js/rand-per-point.js. Closed-trade rows in, per-lot factors out. Both languages must agree exactly.",
+  "rows": [
+    {"instrument": "US500m", "side": "long",  "lots": 0.14, "entry": 7000, "exit": 7010, "pnl": 23.10},
+    {"instrument": "US500m", "side": "short", "lots": 0.14, "entry": 7010, "exit": 7000, "pnl": 23.38},
+    {"instrument": "US500m", "side": "long",  "lots": 0.14, "entry": 7000, "exit": 6990, "pnl": -23.10},
+    {"instrument": "US500m", "side": "long",  "lots": 0.14, "entry": 7000, "exit": 7001, "pnl": 2.31},
+    {"instrument": "US500m", "side": "long",  "lots": 0.14, "entry": 7000, "exit": null, "pnl": 0.55},
+    {"instrument": "US500m", "side": "long",  "lots": 0.14, "entry": 7000, "exit": 7020, "pnl": -4.00},
+    {"instrument": "US30m",  "side": "long",  "lots": 0.05, "entry": 50000, "exit": 50100, "pnl": 82.00},
+    {"instrument": "US30m",  "side": "short", "lots": 0.05, "entry": 50100, "exit": 50000, "pnl": 82.50}
+  ],
+  "factors": {"US500m": 16.5},
+  "cases": [
+    {"lots": 0.14, "instrument": "US500m", "expect": 2.31},
+    {"lots": 0.28, "instrument": "US500m", "expect": 4.62},
+    {"lots": 0.14, "instrument": "US30m", "expect": null},
+    {"lots": 0.14, "instrument": "EURUSD", "expect": null},
+    {"lots": 0, "instrument": "US500m", "expect": null}
+  ]
+}

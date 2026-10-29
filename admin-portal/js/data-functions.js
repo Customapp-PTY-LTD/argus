@@ -237,9 +237,11 @@ var _dataFunctions = function () {
                     .from('trades').select('*').is('closed_at', null)
                     .order('opened_at', { ascending: false });
                 if (error) { console.error('getOpenPositions:', error.message); return []; }
+                const factors = await this.getRandPerPointFactors();
                 return (data || []).map(r => ({
                     id: r.ref, instrument: r.instrument, side: r.side,
                     lots: Number(r.lots), entry: Number(r.entry),
+                    randPerPoint: randPerPoint.forTrade(r.lots, r.instrument, factors),
                     current: null, pnl: Number(r.pnl || 0), currency: r.currency || 'USD',
                     openedAt: Date.parse(r.opened_at), reason: r.reason,
                     sl: r.sl == null ? null : Number(r.sl),
@@ -298,6 +300,36 @@ var _dataFunctions = function () {
             return res.data;
         },
 
+        // ── Rands per point ─────────────────────────────────────────────
+        // The owner reads what a point is worth, not lots (2026-10-28).
+        // One point per 1.0 lot is measured from closed trades (see
+        // rand-per-point.js) and cached for ten minutes.
+        _rppFactors: null,
+        _rppAt: 0,
+        getRandPerPointFactors: async function () {
+            if (!this.isLive()) return {};
+            if (this._rppFactors && Date.now() - this._rppAt < 10 * 60 * 1000) {
+                return this._rppFactors;
+            }
+            const { data, error } = await this.getSupabase()
+                .from('trades').select('instrument, side, lots, entry, exit, pnl')
+                .not('closed_at', 'is', null)
+                .order('closed_at', { ascending: false }).limit(80);
+            if (error) {
+                console.error('getRandPerPointFactors:', error.message);
+                return this._rppFactors || {};
+            }
+            this._rppFactors = randPerPoint.factorsFromClosed(data || []);
+            this._rppAt = Date.now();
+            return this._rppFactors;
+        },
+
+        /** "R 4.62 / pt", or a dash when the value is not known (never a guess). */
+        formatRandPerPoint: function (value, currency = 'ZAR') {
+            if (value == null || !isFinite(value)) return '—';
+            return this.formatMoney(value, currency) + ' / pt';
+        },
+
         // ── Trades (Stage 4) ────────────────────────────────────────────
         // The full log: open positions (closed_at null, live floating P&L
         // refreshed by the runner) and closed trades together.
@@ -307,12 +339,14 @@ var _dataFunctions = function () {
                     .from('trades').select('*')
                     .order('opened_at', { ascending: false }).limit(limit);
                 if (error) { console.error('getTrades:', error.message); return []; }
+                const factors = await this.getRandPerPointFactors();
                 return (data || []).map(r => ({
                     id: r.ref,
                     openedAt: Date.parse(r.opened_at),
                     closedAt: r.closed_at ? Date.parse(r.closed_at) : null,
                     instrument: r.instrument,
                     side: r.side, lots: Number(r.lots), entry: Number(r.entry),
+                    randPerPoint: randPerPoint.forTrade(r.lots, r.instrument, factors),
                     exit: r.exit == null ? null : Number(r.exit),
                     pnl: Number(r.pnl || 0), currency: r.currency || 'USD',
                     holdHours: Number(r.hold_hours || 0), reason: r.reason,

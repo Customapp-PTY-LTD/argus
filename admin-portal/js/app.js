@@ -304,7 +304,7 @@ async function openTradeRecord(t) {
         <p class="ag-oc-reason">${esc(t.reason || '—')}</p>
         <div class="ag-oc-chart" id="agOcRecordChart"></div>
         <p class="ag-oc-label">The numbers</p>
-        <p class="ag-oc-meta">${t.lots.toFixed(2)} lots @ ${t.entry}${t.exit ? ' → ' + t.exit : ''}
+        <p class="ag-oc-meta">${esc(dataFunctions.formatRandPerPoint(t.randPerPoint, t.currency))} @ ${t.entry}${t.exit ? ' → ' + t.exit : ''}
             · held ${t.holdHours ? (t.holdHours < 1 ? Math.round(t.holdHours * 60) + 'm' : t.holdHours.toFixed(1) + 'h') : '—'}
             · peaked ${(t.peakPct >= 0 ? '+' : '')}${t.peakPct.toFixed(2)}%
             ${t.sl ? '· stop ' + t.sl : ''} ${t.tp ? '· target ' + t.tp : ''}</p>
