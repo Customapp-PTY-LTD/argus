@@ -27,7 +27,7 @@ import os
 import urllib.error
 import urllib.request
 
-from . import config
+from . import config, money
 from .storage.supabase_client import SupabaseClient
 
 RESEND_URL = "https://api.resend.com/emails"
@@ -39,6 +39,13 @@ def _money(v, dp=2):
         return f"R{float(v):,.{dp}f}"
     except (TypeError, ValueError):
         return "—"
+
+
+def _per_point(row) -> str:
+    """What a point is worth for this trade - the owner reads rands per
+    point, not lots (user, 2026-10-28)."""
+    v = row.get("rpp")
+    return "&mdash;" if v is None else f"{_money(v)}/pt"
 
 
 def gather(supabase: SupabaseClient) -> dict:
@@ -57,6 +64,11 @@ def gather(supabase: SupabaseClient) -> dict:
     open_rows = supabase.select(
         "trades", {"closed_at": None, "origin": "bot"},
         "instrument,side,lots,entry,pnl,opened_at") or []
+    # Rands per point, measured from closed trades, for every row shown.
+    factors = money.load_factors(supabase)
+    for row in trades + open_rows:
+        row["rpp"] = money.rand_per_point(
+            row.get("lots"), row.get("instrument"), factors)
 
     snaps = supabase.select(
         "account_snapshots", {"at": f"gte.{since}"}, "at,equity",
@@ -281,7 +293,7 @@ def render_html(d: dict) -> str:
             f"style=\"padding:0 0 7px;font-family:{MONO};font-size:9.5px;"
             f"letter-spacing:.14em;text-transform:uppercase;color:{MUTED};"
             f"font-weight:400;border-bottom:1px solid {BORDER}\">{h}</th>"
-            for h in ("instrument", "side", "lots", "entry", "exit", "p&l", "held"))
+            for h in ("instrument", "side", "per point", "entry", "exit", "p&l", "held"))
         rows = ""
         for t in d["trades"]:
             pnl = t.get("pnl")
@@ -296,7 +308,7 @@ def render_html(d: dict) -> str:
                 f"font-size:13.5px\">{t['instrument']}</td>"
                 f"<td style=\"{cell};color:{MUTED};font-size:11.5px;"
                 f"letter-spacing:.1em;text-transform:uppercase\">{t['side']}</td>"
-                f"<td align=\"right\" style=\"{cell};color:{MUTED}\">{t['lots']}</td>"
+                f"<td align=\"right\" style=\"{cell};color:{MUTED}\">{_per_point(t)}</td>"
                 f"<td align=\"right\" style=\"{cell}\">{t.get('entry')}</td>"
                 f"<td align=\"right\" style=\"{cell}\">{t.get('exit') or '&mdash;'}</td>"
                 f"<td align=\"right\" style=\"{cell};color:{c};font-weight:600\">"
@@ -315,7 +327,7 @@ def render_html(d: dict) -> str:
             f"<div style=\"font-family:{DISPLAY};font-size:14px;color:{TEXT};"
             f"padding:9px 0;border-bottom:1px solid {SOFT}\">"
             f"<b>{o['instrument']}</b> "
-            f"<span style=\"color:{MUTED}\">{o['side']} {o['lots']} @ "
+            f"<span style=\"color:{MUTED}\">{o['side']} {_per_point(o)} @ "
             f"{o['entry']}</span> &nbsp;"
             f"<span style=\"font-family:{MONO};font-size:12.5px;"
             f"color:{UP if (o.get('pnl') or 0) > 0 else DOWN}\">"

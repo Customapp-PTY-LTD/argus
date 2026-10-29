@@ -42,7 +42,8 @@ async function initializeAsk() {
                 '<dt>The reasoning at entry</dt><dd>' + esc(t.reason || '—') + '</dd>' +
                 (t.setupKey ? '<dt>Setup fingerprint</dt><dd>' + esc(t.setupKey) +
                     ' — its record decides if argus takes this setup again</dd>' : '') +
-                '<dt>Risk taken</dt><dd>' + t.lots + ' lots, stop ' + (t.sl ?? '—') +
+                '<dt>Risk taken</dt><dd>' + esc(dataFunctions.formatRandPerPoint(t.randPerPoint, t.currency)) +
+                ', stop ' + (t.sl ?? '—') +
                 ', target ' + (t.tp ?? '—') + '</dd>' +
                 '<dt>Outcome</dt><dd>' + (t.closedAt
                     ? dataFunctions.formatMoney(t.pnl, t.currency) + ' after ' +

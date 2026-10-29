@@ -470,7 +470,7 @@ async function hydrateDashPositions() {
             <div class="ag-pos-row ag-pos-clickable" data-pos="${i}" title="click to inspect, retune or close">
                 <span class="ag-pos-instrument">${esc(p.instrument)}</span>
                 ${sideChip}
-                <span class="ag-pos-detail">${p.lots.toFixed(2)} lots @ ${p.entry} · ${esc(dataFunctions.formatClock(p.openedAt))}</span>
+                <span class="ag-pos-detail">${esc(dataFunctions.formatRandPerPoint(p.randPerPoint, p.currency))} @ ${p.entry} · ${esc(dataFunctions.formatClock(p.openedAt))}</span>
                 <span class="ag-pos-pnl ${pnlClass}">${esc(dataFunctions.formatSignedMoney(p.pnl, p.currency))}</span>
             </div>`;
     }).join('');
@@ -511,7 +511,7 @@ function openTradeInspector(p) {
         </div>
         <p class="ag-oc-label">Argus's reasoning</p>
         <p class="ag-oc-reason">${esc(p.reason || '—')}</p>
-        <p class="ag-oc-meta">${p.lots.toFixed(2)} lots @ ${p.entry} · opened ${esc(dataFunctions.formatClock(p.openedAt))}
+        <p class="ag-oc-meta">${esc(dataFunctions.formatRandPerPoint(p.randPerPoint, p.currency))} @ ${p.entry} · opened ${esc(dataFunctions.formatClock(p.openedAt))}
            · <strong>held ${(() => { const h = (Date.now() - p.openedAt) / 3600e3;
                return h < 1 ? Math.round(h * 60) + 'm' : h.toFixed(1) + 'h'; })()}</strong>
            · peak ${(p.peakPct >= 0 ? '+' : '')}${p.peakPct.toFixed(2)}%</p>

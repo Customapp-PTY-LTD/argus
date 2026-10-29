@@ -15,7 +15,7 @@ Discipline still binds, in code:
 
 import datetime
 
-from . import critic
+from . import critic, money
 from .critic import RR_MAX, RR_MIN
 from .trading import derive_exits
 
@@ -200,7 +200,11 @@ async def execute_override(broker, supabase, rules: dict, instrument: str,
         "setup_key": key,  # ...and the playbook learns from the human's call
     })
     print(f"  OVERRIDE opened {side} {lots} {instrument} @ {entry}")
-    return ("done", f"opened {side} {lots} {instrument} @ {entry} (position {position_id})")
+    # The command row is read in the portal, where the owner thinks in rands
+    # per point, not lots (user, 2026-10-28).
+    rpp = money.rand_per_point(lots, instrument, money.load_factors(supabase))
+    size = f"R{rpp:,.2f} per point" if rpp is not None else "size n/a"
+    return ("done", f"opened {side} {instrument} at {size} @ {entry} (position {position_id})")
 
 
 async def consider(broker, supabase, rules: dict, signal: dict) -> bool:

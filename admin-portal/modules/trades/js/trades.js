@@ -142,7 +142,7 @@ function renderTradesTable(trades) {
                 <td class="ag-trade-mono text-end"${t.closedAt ? '' : ' title="still open — ticking"'}>${heldCell}${t.closedAt ? '' : ' ~'}</td>
                 <td class="ag-trade-mono">${esc(t.instrument)}</td>
                 <td>${sideChip}</td>
-                <td class="ag-trade-mono text-end">${t.lots.toFixed(2)}</td>
+                <td class="ag-trade-mono text-end">${esc(dataFunctions.formatRandPerPoint(t.randPerPoint, t.currency))}</td>
                 <td class="ag-trade-mono text-end">${t.entry}</td>
                 <td class="ag-trade-mono text-end">${t.exit == null ? '—' : t.exit}</td>
                 <td class="ag-trade-mono text-end ${pnlClass}" ${t.closedAt ? '' : 'title="floating — refreshed live"'}>${esc(dataFunctions.formatSignedMoney(t.pnl, t.currency))}${t.closedAt ? '' : ' ~'}</td>
