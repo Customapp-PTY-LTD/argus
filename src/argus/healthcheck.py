@@ -30,13 +30,13 @@ credits_until countdown.
 
 import argparse
 import asyncio
-import base64
 import datetime
 import json
 
 from . import config
 from .alerts import classify, credits_days_left
 from .broker.metaapi_client import BrokerError, MetaApiBroker
+from .credentials import token_expiry
 from .report import send
 from .storage.supabase_client import SupabaseClient
 
@@ -53,16 +53,8 @@ def _utc_now():
     return datetime.datetime.now(datetime.timezone.utc)
 
 
-def token_expiry(token: str):
-    """Days until the MetaApi JWT expires, or None if it cannot be read."""
-    try:
-        p = token.split(".")[1]
-        p += "=" * (-len(p) % 4)
-        claims = json.loads(base64.urlsafe_b64decode(p))
-        exp = datetime.datetime.fromtimestamp(claims["exp"], datetime.timezone.utc)
-        return exp, (exp - _utc_now()).days
-    except Exception:
-        return None, None
+RENEW_HINT = ("Issue a new key at app.metaapi.cloud and paste it in the portal "
+              "(Settings > Broker connection).")
 
 
 async def probe_broker(settings: dict) -> dict:
@@ -97,26 +89,30 @@ async def probe_broker(settings: dict) -> dict:
 def check(settings: dict) -> dict:
     out = {"at": _utc_now().isoformat(), "problems": [], "notes": []}
 
-    exp, days = token_expiry((settings.get("metaapi") or {}).get("token", ""))
+    mcfg = settings.get("metaapi") or {}
+    exp, days = token_expiry(mcfg.get("token", ""))
     out["token_expires"] = exp.isoformat() if exp else None
     out["token_days_left"] = days
+    out["token_source"] = mcfg.get("token_source", "settings")
     if days is None:
         out["problems"].append("MetaApi token could not be decoded - is it valid?")
     elif days <= 0:
         out["problems"].append(
             f"MetaApi token EXPIRED on {exp:%Y-%m-%d}. The bot cannot trade "
-            f"until a new token is issued at app.metaapi.cloud and written to "
-            f"/argus/settings_toml in SSM.")
+            f"until a new one is in. {RENEW_HINT} (Or write it to "
+            f"/argus/settings_toml in SSM.)")
     elif days in TOKEN_ALERT_DAYS:
         urgency = ("Renew TODAY." if days <= TOKEN_CRIT_DAYS
                    else "Renew this week.")
         out["problems"].append(
             f"MetaApi token expires in {days} "
-            f"day{'s' if days != 1 else ''} ({exp:%Y-%m-%d}). {urgency}")
+            f"day{'s' if days != 1 else ''} ({exp:%Y-%m-%d}). {urgency} "
+            f"{RENEW_HINT}")
     else:
         # Tracked and reported in the body, but not a reason to mail.
         out["notes"].append(
-            f"MetaApi token has {days} days left (expires {exp:%Y-%m-%d}); "
+            f"MetaApi token has {days} days left (expires {exp:%Y-%m-%d}, "
+            f"key from the {out['token_source']}); "
             f"next reminder at {max([d for d in TOKEN_ALERT_DAYS if d < days], default=0)} days")
 
     # MetaApi credits: no balance endpoint we could confirm, so the warning is
