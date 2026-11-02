@@ -492,22 +492,34 @@ var _dataFunctions = function () {
             };
         },
 
-        /** Test a pasted key against MetaApi from the browser. Files nothing. */
-        testMetaApiKey: async function (token) {
-            const status = await this.getBrokerKeyStatus();
-            return metaApiKey.test(token, status.accountId);
+        /** Test a pasted key against MetaApi from the browser. Files nothing.
+         *  `accountId` is the pasted account; blank means the one the bot uses. */
+        testMetaApiKey: async function (token, accountId) {
+            const pasted = typeof accountId === 'string' ? accountId.trim() : '';
+            const status = pasted ? null : await this.getBrokerKeyStatus();
+            return metaApiKey.test(token, pasted || (status && status.accountId));
         },
 
-        /** File a key for the bot to pick up. Re-checks the shape first. */
-        submitMetaApiKey: async function (token) {
+        /** File a key (and, optionally, the account it is for) for the bot to
+         *  pick up. Re-checks the shapes first: the account id is allowlisted
+         *  here as well as by the database CHECK and the bot. */
+        submitMetaApiKey: async function (token, accountId) {
             if (!this.isLive()) return { success: false, error: 'no backend' };
             const offline = metaApiKey.check(token);
             if (!offline.ok) return { success: false, error: offline.message };
+            const row = { provider: 'metaapi', token: token.trim() };
+            const id = typeof accountId === 'string' ? accountId.trim() : '';
+            if (id) {
+                if (!metaApiKey.ACCOUNT_ID.test(id)) {
+                    return { success: false, error: 'That does not look like a MetaApi account id (letters, digits and dashes).' };
+                }
+                row.account_id = id;
+            }
             // No .select(): the insert returns nothing, and the token is
             // never echoed back.
             const { error } = await this.getSupabase()
                 .from('credential_submissions')
-                .insert({ provider: 'metaapi', token: token.trim() });
+                .insert(row);
             return error ? { success: false, error: error.message } : { success: true };
         },
 
@@ -517,7 +529,7 @@ var _dataFunctions = function () {
             if (!this.isLive()) return { rows: [], unavailable: true };
             const { data, error } = await this.getSupabase()
                 .from('credential_submissions')
-                .select('id, at, status, result, token_expires, processed_at')
+                .select('id, at, status, result, account_id, token_expires, processed_at')
                 .eq('provider', 'metaapi')
                 .order('id', { ascending: false })
                 .limit(limit);

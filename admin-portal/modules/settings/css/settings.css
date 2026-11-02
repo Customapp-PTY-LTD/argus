@@ -29,6 +29,15 @@
 }
 .ag-key-result.ag-key-ok { color: var(--ag-long); }
 .ag-key-result.ag-key-bad { color: var(--ag-short); }
+/* The accounts a failing Test found: one button each, click fills the id. */
+.ag-key-accounts { display: flex; flex-direction: column; gap: 0.35rem; align-items: flex-start; }
+.ag-key-accounts:empty { display: none; }
+.ag-key-account {
+    font-family: var(--ag-font-mono);
+    font-size: 0.72rem;
+    text-align: left;
+    white-space: normal;
+}
 .ag-key-log {
     list-style: none;
     padding: 0;

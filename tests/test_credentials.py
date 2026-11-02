@@ -129,6 +129,13 @@ class TokenChecks(unittest.TestCase):
         reason = check_token(make_token(-1), NOW)
         self.assertIn("expired on 2026-11-01", reason)
 
+    def test_account_ids_are_allowlisted(self):
+        for ok in (None, "", "ee003d70-5789-477f-ad1f-8c6979ba9a81", "acct-12345678"):
+            self.assertIsNone(credentials.check_account_id(ok), repr(ok))
+        for bad in ("short", "../../users/x", "abc/def/ghi/jkl", "a b c d e f g h",
+                    "ee003d70-5789-477f-ad1f-8c6979ba9a81\n", "x" * 65, 12345678, ["a" * 9]):
+            self.assertIsNotNone(credentials.check_account_id(bad), repr(bad))
+
     def test_an_unlimited_key_with_no_expiry_passes(self):
         tok = make_unlimited_token()
         self.assertIsNone(check_token(tok, NOW))
@@ -195,6 +202,51 @@ class DeskTests(unittest.TestCase):
         # the source is what tells the portal "reported, and it never expires"
         self.assertEqual(values["metaapi_token_source"], "portal")
         self.assertEqual(settings["metaapi"]["token"], tok)
+
+    def test_a_key_with_a_new_account_id_applies_both_and_publishes_the_new_one(self):
+        tok, new_acct = make_token(90), "ee003d70-5789-477f-ad1f-8c6979ba9a81"
+        row = pending(1, tok)
+        row["account_id"] = new_acct
+        sb, _, desk, settings = self._desk([row])
+        with mock.patch.object(credentials, "_utc_now", return_value=NOW):
+            got = desk.process(broker_up=False)
+        self.assertEqual(got.account_id, new_acct)
+        self.assertEqual(settings["metaapi"]["account_id"], new_acct)
+        self.assertEqual(settings["metaapi"]["token"], tok)
+        self.assertEqual(sb.row(1)["account_id"], new_acct)
+        values = [u for u in sb.updates if u[0] == "bot_status"][-1][2]
+        self.assertEqual(values["metaapi_account_id"], new_acct)
+
+    def test_a_connected_broker_is_told_the_account_changes_at_the_next_reconnect(self):
+        row = pending(1, make_token(90))
+        row["account_id"] = "ee003d70-5789-477f-ad1f-8c6979ba9a81"
+        sb, _, desk, _ = self._desk([row])
+        with mock.patch.object(credentials, "_utc_now", return_value=NOW):
+            desk.process(broker_up=True)
+        self.assertIn("key and account take over at the next reconnect", sb.row(1)["result"])
+
+    def test_a_key_without_an_account_id_records_the_one_in_use_on_its_row(self):
+        sb, _, desk, settings = self._desk([pending(1, make_token(90))])
+        with mock.patch.object(credentials, "_utc_now", return_value=NOW):
+            got = desk.process(broker_up=True)
+        # so a restart's overlay reads the same pair, not a stale settings.toml account
+        self.assertEqual(sb.row(1)["account_id"], "acct-12345678")
+        self.assertEqual(got.account_id, "acct-12345678")
+        self.assertEqual(settings["metaapi"]["account_id"], "acct-12345678")
+        self.assertIn("new key takes over", sb.row(1)["result"])
+
+    def test_a_malformed_account_id_rejects_the_whole_row(self):
+        for bad in ("short", "../../users/x", "a b c d e f g h", "x" * 65, "ok-but-bad?"):
+            row = pending(1, make_token(90))
+            row["account_id"] = bad
+            sb, _, desk, settings = self._desk([row])
+            with mock.patch.object(credentials, "_utc_now", return_value=NOW):
+                self.assertIsNone(desk.process(broker_up=False), bad)
+            self.assertEqual(sb.row(1)["status"], "rejected", bad)
+            self.assertIn("account id", sb.row(1)["result"], bad)
+            self.assertIsNone(sb.row(1)["token"], bad)
+            self.assertEqual(settings["metaapi"]["account_id"], "acct-12345678", bad)
+            self.assertEqual(settings["metaapi"]["token"], "old", bad)
 
     def test_a_rejected_key_leaves_the_working_one_in_place(self):
         sb, _, desk, settings = self._desk([pending(1, make_token(-3))])
@@ -292,6 +344,41 @@ class OverlayTests(unittest.TestCase):
             credentials.overlay_portal_token(s)
         self.assertEqual(s["metaapi"]["token"], portal)
         self.assertEqual(s["metaapi"]["token_source"], "portal")
+
+    def test_the_portal_key_and_its_account_id_apply_together(self):
+        s, portal = self._settings(), make_token(80, "p")
+        row = applied(1, portal)
+        row["account_id"] = "ee003d70-5789-477f-ad1f-8c6979ba9a81"
+        with self._with_rows([row]), \
+                mock.patch.object(credentials, "_utc_now", return_value=NOW):
+            credentials.overlay_portal_token(s)
+        self.assertEqual(s["metaapi"]["token"], portal)
+        self.assertEqual(s["metaapi"]["account_id"], "ee003d70-5789-477f-ad1f-8c6979ba9a81")
+
+    def test_a_portal_key_without_an_account_id_keeps_the_settings_account(self):
+        s = self._settings()
+        with self._with_rows([applied(1, make_token(80, "p"))]), \
+                mock.patch.object(credentials, "_utc_now", return_value=NOW):
+            credentials.overlay_portal_token(s)
+        self.assertEqual(s["metaapi"]["account_id"], "a")
+
+    def test_a_malformed_account_id_on_a_row_is_never_used(self):
+        s = self._settings()
+        row = applied(1, make_token(80, "p"))
+        row["account_id"] = "../../users/x"
+        with self._with_rows([row]), \
+                mock.patch.object(credentials, "_utc_now", return_value=NOW):
+            credentials.overlay_portal_token(s)
+        self.assertEqual(s["metaapi"]["account_id"], "a")
+
+    def test_an_expired_portal_key_leaves_its_account_unused_too(self):
+        s = self._settings()
+        row = applied(1, make_token(-2, "p"))
+        row["account_id"] = "ee003d70-5789-477f-ad1f-8c6979ba9a81"
+        with self._with_rows([row]), \
+                mock.patch.object(credentials, "_utc_now", return_value=NOW):
+            credentials.overlay_portal_token(s)
+        self.assertEqual(s["metaapi"]["account_id"], "a")      # the settings pair, whole
 
     def test_an_expired_portal_key_falls_back_to_settings(self):
         s = self._settings()

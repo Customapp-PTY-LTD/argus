@@ -109,6 +109,16 @@
         }
     }
 
+    function noAccountMessage(visible) {
+        if (visible && visible.length) {
+            return 'Which account should this key trade on? Pick one below, or paste the account id.';
+        }
+        if (visible && !visible.length) {
+            return 'This key belongs to a MetaApi profile with no accounts yet. Add the broker account in MetaApi first, then paste its id here.';
+        }
+        return 'Paste the MetaApi account id first (app.metaapi.cloud > MT Accounts > the copy icon next to ID).';
+    }
+
     function notFoundMessage(accountId, visible) {
         const base = 'The key works but cannot see the bot\'s MetaApi account (' + accountId + ').';
         if (visible === null) return base + ' It was probably created under a different MetaApi profile.';
@@ -132,11 +142,14 @@
         const t = typeof token === 'string' ? token.trim() : '';
         const offline = check(t, o.now);
         if (!offline.ok) return { ok: false, stage: 'key', message: offline.message };
-        if (!ACCOUNT_ID.test(accountId || '')) {
-            return { ok: false, stage: 'account',
-                     message: 'The bot has not reported its MetaApi account yet, so there is nothing to test against. It does this when it starts.' };
-        }
         const doFetch = o.fetch || (typeof fetch === 'function' ? fetch : null);
+        if (!ACCOUNT_ID.test(accountId || '')) {
+            // No usable account id: nothing goes into a URL path. Ask what the
+            // key CAN see instead, so the right account can be picked.
+            const visible = doFetch ? await visibleAccounts(t, doFetch) : null;
+            return { ok: false, stage: 'account', visible: visible,
+                     message: noAccountMessage(visible) };
+        }
         if (!doFetch) return { ok: false, stage: 'network', message: 'This browser cannot make the request.' };
 
         const controller = typeof AbortController === 'function' ? new AbortController() : null;

@@ -36,6 +36,9 @@ MAX_TOKEN_LEN = 8192
 POLL_EVERY_S = 15
 UNPROVISIONED_RETRY_S = 600
 _JWT_SHAPE = re.compile(r"^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$")
+# The same allowlist the portal and the database CHECK use: an account id ends
+# up in a MetaApi URL path, so nothing else gets through.
+_ACCOUNT_ID = re.compile(r"[A-Za-z0-9-]{8,64}")
 
 TABLE = "credential_submissions"
 
@@ -87,13 +90,24 @@ def check_token(token, now: datetime.datetime | None = None) -> str | None:
     return None
 
 
+def check_account_id(account_id) -> str | None:
+    """None if the MetaApi account id is usable or simply not supplied, else
+    the reason it is not."""
+    if account_id is None or account_id == "":
+        return None
+    if not isinstance(account_id, str) or not _ACCOUNT_ID.fullmatch(account_id):
+        return ("not a MetaApi account id (letters, digits and dashes, "
+                "8 to 64 characters)")
+    return None
+
+
 def latest_portal_token(supabase: SupabaseClient) -> dict | None:
     """The newest applied portal key row, or None. Raises SupabaseError when
     the table is not there yet."""
     rows = supabase.select(
         TABLE,
         {"provider": PROVIDER, "status": "applied", "token": "not.is.null"},
-        columns="id,token,token_expires,at", order="id.desc", limit=1)
+        columns="id,token,token_expires,at,account_id", order="id.desc", limit=1)
     return rows[0] if rows else None
 
 
@@ -113,8 +127,13 @@ def overlay_portal_token(settings: dict) -> None:
     except Exception:
         return
     if row and check_token(row.get("token")) is None:
+        # The key and the account it was filed with travel together: an
+        # expired portal key falls back to the settings.toml pair, never to a
+        # mix of the two.
         cfg["token"] = row["token"]
         cfg["token_source"] = "portal"
+        if row.get("account_id") and check_account_id(row["account_id"]) is None:
+            cfg["account_id"] = row["account_id"]
 
 
 @dataclass
@@ -122,6 +141,7 @@ class AppliedKey:
     token: str
     expires: datetime.datetime | None     # None = an unlimited key
     submission_id: int
+    account_id: str | None = None         # set when the submission named one
 
 
 class CredentialDesk:
@@ -145,7 +165,7 @@ class CredentialDesk:
         try:
             pending = self._sb.select(
                 TABLE, {"provider": PROVIDER, "status": "pending"},
-                columns="id,token", order="id.asc", limit=20) or []
+                columns="id,token,account_id", order="id.asc", limit=20) or []
         except SupabaseError as e:
             # Table absent (migration not applied) or a blip: ask again later,
             # and say so once - not every 15 seconds for a week.
@@ -167,7 +187,9 @@ class CredentialDesk:
     def _handle(self, row: dict, broker_up: bool) -> AppliedKey | None:
         now = _utc_now()
         token = row.get("token")
-        reason = check_token(token, now)
+        # A bad account id rejects the whole row: a good key aimed at a
+        # malformed account would only fail later and less clearly.
+        reason = check_token(token, now) or check_account_id(row.get("account_id"))
         if reason:
             self._sb.update(TABLE, {"id": row["id"]}, {
                 "status": "rejected", "result": reason, "token": None,
@@ -175,23 +197,37 @@ class CredentialDesk:
             print(f"  key submission #{row['id']} rejected: {reason}")
             return None
         expires, _ = token_expiry(token, now)
+        cfg = self._settings.setdefault("metaapi", {})
+        # The pair: the account the submission names, else the one the bot is
+        # using now. Either way it is recorded on the row, so a restart's
+        # config.load() overlay reads the same key AND account.
+        account_id = row.get("account_id") or None
+        new_account = bool(account_id) and account_id != cfg.get("account_id")
+        if not account_id and check_account_id(cfg.get("account_id")) is None:
+            account_id = cfg.get("account_id") or None
+        what = "key and account" if new_account else "key"
         result = ("applied - the broker is down, reconnecting now" if not broker_up
                   else "applied - the broker is connected and keeps its session; "
-                       "the new key takes over at the next reconnect")
+                       f"the new {what} {'take' if new_account else 'takes'} over "
+                       "at the next reconnect")
         self._sb.update(TABLE, {"id": row["id"]}, {
             "status": "applied",
             "token_expires": expires.isoformat() if expires else None,
+            "account_id": account_id,
             "result": result, "processed_at": now.isoformat()})
         self._supersede_older(row["id"])
         # The desk owns the shared settings dict's key, so what publish() tells
         # the portal and what the runner reconnects with can never disagree.
-        cfg = self._settings.setdefault("metaapi", {})
         cfg["token"] = token
         cfg["token_source"] = "portal"
+        if account_id:
+            cfg["account_id"] = account_id
         print(f"  key submission #{row['id']} applied "
-              f"({'expires ' + format(expires, '%Y-%m-%d') if expires else 'no expiry'})")
+              f"({'expires ' + format(expires, '%Y-%m-%d') if expires else 'no expiry'}"
+              f"{', new account' if new_account else ''})")
         self._needs_publish = True
-        return AppliedKey(token=token, expires=expires, submission_id=row["id"])
+        return AppliedKey(token=token, expires=expires, submission_id=row["id"],
+                          account_id=account_id)
 
     def _supersede_older(self, newest_id: int) -> None:
         """Blank the token on earlier applied keys: the log keeps the event,
