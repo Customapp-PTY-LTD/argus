@@ -208,8 +208,10 @@ function setKeyResult(text, kind) {
     el.className = 'ag-key-result mt-2' + (kind === 'ok' ? ' ag-key-ok' : kind === 'bad' ? ' ag-key-bad' : '');
 }
 
-function offlineExpiry(token) {
-    return metaApiKey.expiryMs(token);
+// How long the key lasts, read off the key itself, for the "saved anyway" text.
+function offlineLife(token) {
+    const ms = metaApiKey.expiryMs(token);
+    return ms === null ? 'no expiry' : 'expires ' + agKeyDate(ms);
 }
 
 function agKeyDate(ms) {
@@ -237,7 +239,7 @@ async function onKeyTest(input, testBtn, saveBtn) {
         agKeyTested = token;
         saveBtn.disabled = false;
         saveBtn.textContent = 'Save without testing';
-        setKeyResult(r.message + '\nThe key looks valid (' + agKeyDate(offlineExpiry(token)) +
+        setKeyResult(r.message + '\nThe key looks valid (' + offlineLife(token) +
             '). You can save it anyway - the bot will try it and report back below.', 'bad');
         return;
     }
@@ -254,7 +256,9 @@ async function onKeyTest(input, testBtn, saveBtn) {
     if (a.state || a.connectionStatus) {
         lines.push('Account state: ' + [a.state, a.connectionStatus].filter(Boolean).join(' / '));
     }
-    lines.push('Key expires ' + agKeyDate(r.expiresAt) + ' (' + r.daysLeft + ' days). Press Save key to use it.');
+    lines.push(r.never
+        ? 'This key never expires - no renewal needed. Press Save key to use it.'
+        : 'Key expires ' + agKeyDate(r.expiresAt) + ' (' + r.daysLeft + ' days). Press Save key to use it.');
     setKeyResult(lines.join('\n'), 'ok');
 }
 
@@ -315,8 +319,12 @@ async function renderKeyStatus() {
     } else if (!s.known) {
         rows.push(['Key in use', 'not reported yet (the bot reports it when it starts)']);
     } else {
-        const left = s.daysLeft <= 0 ? 'EXPIRED' : s.daysLeft + ' days left' + (s.daysLeft <= 7 ? ' - renew now' : '');
-        rows.push(['Key in use', 'expires ' + agKeyDate(s.expiresAt) + ' (' + left + ')']);
+        if (s.never) {
+            rows.push(['Key in use', 'never expires (unlimited key)']);
+        } else {
+            const left = s.daysLeft <= 0 ? 'EXPIRED' : s.daysLeft + ' days left' + (s.daysLeft <= 7 ? ' - renew now' : '');
+            rows.push(['Key in use', 'expires ' + agKeyDate(s.expiresAt) + ' (' + left + ')']);
+        }
         rows.push(['Saved in', s.source === 'portal' ? 'this page' : 'the settings file on the box']);
         rows.push(['Broker', s.brokerConnected ? 'connected' : 'not connected']);
     }

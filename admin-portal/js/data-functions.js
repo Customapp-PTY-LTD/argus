@@ -477,9 +477,13 @@ var _dataFunctions = function () {
                 return { live: true, known: false };
             }
             const expires = data.metaapi_token_expires ? Date.parse(data.metaapi_token_expires) : null;
+            // The bot always sets the source when it publishes, so an empty
+            // expiry WITH a source is an unlimited key, not "not reported yet".
+            const reported = !!data.metaapi_token_source;
             return {
                 live: true,
-                known: expires !== null,
+                known: expires !== null || reported,
+                never: expires === null && reported,
                 accountId: data.metaapi_account_id || null,
                 expiresAt: expires,
                 daysLeft: expires === null ? null : Math.floor((expires - Date.now()) / 86400000),

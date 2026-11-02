@@ -41,7 +41,24 @@
         }
     }
 
-    /** Offline checks: shape and expiry. {ok, message} or {ok, expiresAt, daysLeft}. */
+    /** True for an "unlimited" key: a readable payload with real content and
+     *  no `exp` claim. False for anything unreadable or empty (not trusted)
+     *  and for any key that carries an expiry. */
+    function neverExpires(token) {
+        try {
+            const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+            const padded = part + '='.repeat((4 - (part.length % 4)) % 4);
+            const claims = JSON.parse(atob(padded));
+            return !!claims && typeof claims === 'object' && !Array.isArray(claims)
+                && Object.keys(claims).length > 0 && !('exp' in claims);
+        } catch (e) {
+            return false;
+        }
+    }
+
+    /** Offline checks: shape and expiry. {ok, message}, or {ok, expiresAt,
+     *  daysLeft}, or for an unlimited key {ok, never: true, expiresAt: null,
+     *  daysLeft: null}. */
     function check(token, now) {
         const t = typeof token === 'string' ? token.trim() : '';
         if (!t) return { ok: false, message: 'Paste the key first.' };
@@ -49,7 +66,10 @@
             return { ok: false, message: 'That does not look like a MetaApi key (expected three parts separated by dots).' };
         }
         const exp = expiryMs(t);
-        if (exp === null) return { ok: false, message: 'No expiry date could be read from this key.' };
+        if (exp === null) {
+            if (neverExpires(t)) return { ok: true, never: true, expiresAt: null, daysLeft: null };
+            return { ok: false, message: 'No expiry date could be read from this key.' };
+        }
         const at = typeof now === 'number' ? now : Date.now();
         if (exp <= at) {
             return { ok: false, message: 'This key expired on ' + new Date(exp).toISOString().slice(0, 10) + '.' };
@@ -115,6 +135,7 @@
         const a = body || {};
         return {
             ok: true,
+            never: !!offline.never,
             expiresAt: offline.expiresAt,
             daysLeft: offline.daysLeft,
             account: {
@@ -127,5 +148,5 @@
         };
     }
 
-    return { check: check, test: test, expiryMs: expiryMs, ACCOUNT_ID: ACCOUNT_ID };
+    return { check: check, test: test, expiryMs: expiryMs, neverExpires: neverExpires, ACCOUNT_ID: ACCOUNT_ID };
 });

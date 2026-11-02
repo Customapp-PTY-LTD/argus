@@ -46,6 +46,44 @@ test('offline checks: good key, junk, wrong shape, expired', () => {
     assert.match(old.message, /expired on 2026-10-31/);
 });
 
+function makeUnlimitedKey(salt = 'a') {
+    return b64url({ alg: 'RS512' }) + '.' + b64url({ _id: 'k1', tokenId: salt }) + '.sig' + salt;
+}
+
+test('an unlimited key (no exp claim) passes the offline checks as never expiring', () => {
+    const r = metaApiKey.check(makeUnlimitedKey(), NOW);
+    assert.equal(r.ok, true);
+    assert.equal(r.never, true);
+    assert.equal(r.expiresAt, null);
+    assert.equal(r.daysLeft, null);
+    assert.equal(metaApiKey.neverExpires(makeUnlimitedKey()), true);
+});
+
+test('neverExpires vouches only for a readable payload with content and no exp', () => {
+    const list = Buffer.from('[1]').toString('base64url');
+    for (const tok of [makeKey(30), 'aaa.e30.ccc', 'aaa.AAAA.ccc', 'aaa.' + list + '.ccc', '', null, undefined]) {
+        assert.equal(metaApiKey.neverExpires(tok), false, String(tok).slice(0, 24));
+    }
+    // an empty payload and a non-JSON payload stay refused by the offline check
+    assert.equal(metaApiKey.check('aaa.e30.ccc', NOW).ok, false);
+    assert.equal(metaApiKey.check('aaa.AAAA.ccc', NOW).ok, false);
+});
+
+test('testing an unlimited key reaches MetaApi and reports it as never expiring', async () => {
+    const calls = [];
+    const key = makeUnlimitedKey('u');
+    const r = await metaApiKey.test(key, ACCOUNT, {
+        fetch: stubFetch(200, { name: 'demo', login: '123', server: 'Exness-MT5Trial14', state: 'DEPLOYED' }, calls),
+        now: NOW
+    });
+    assert.equal(r.ok, true);
+    assert.equal(r.never, true);
+    assert.equal(r.expiresAt, null);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].init.headers['auth-token'], key);
+    assert.ok(!JSON.stringify(r).includes(key), 'the result must never contain the key');
+});
+
 test('a key that fails the offline checks never reaches fetch', async () => {
     for (const bad of ['', 'nope', makeKey(-5)]) {
         const calls = [];
