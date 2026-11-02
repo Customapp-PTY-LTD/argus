@@ -29,6 +29,7 @@ from .analysis import TrendAnalyzer
 from .news import NewsIngestor
 from .news.calendar import EconCalendar
 from .broker.metaapi_client import BrokerError, MetaApiBroker
+from .credentials import POLL_EVERY_S as CREDENTIAL_POLL_S, CredentialDesk
 from .report import send
 from .storage.supabase_client import SupabaseClient, SupabaseError
 
@@ -85,6 +86,29 @@ class Runner:
         cfg = settings.get("metaapi") or {}
         self._has_broker_creds = bool(cfg.get("token") and cfg.get("account_id"))
         self._reconnect_wait = RECONNECT_EVERY_S
+        self._desk = CredentialDesk(supabase, settings)
+
+    def _process_credentials(self) -> None:
+        """A MetaApi key pasted in the portal. Runs whether or not the broker
+        is up - an expired key is exactly when the broker is down."""
+        if not self._due("credentials", CREDENTIAL_POLL_S):
+            return
+        try:
+            applied = self._desk.process(broker_up=self._broker is not None)
+        except Exception as e:
+            # Never let the key desk take the heartbeat down with it.
+            print(f"  credential desk error: {type(e).__name__}: {e}")
+            return
+        if applied is None:
+            return
+        # The desk has already put the key into self._settings (same dict).
+        cfg = self._settings.get("metaapi") or {}
+        self._has_broker_creds = bool(cfg.get("token") and cfg.get("account_id"))
+        if self._broker is None:
+            # Skip the backoff: someone just fixed the cause. _due() treats
+            # None as "never ran", so the reconnect fires this cycle.
+            self._reconnect_wait = RECONNECT_EVERY_S
+            self._last_due["reconnect"] = None
 
     def _due(self, name: str, seconds: float) -> bool:
         now = time.monotonic()
@@ -932,6 +956,7 @@ class Runner:
                     cycle_start = time.monotonic()
                     state, rules = self._beat_status()
                     instruments = rules.get("instruments") or []
+                    self._process_credentials()
                     if self._broker is not None:
                         # Hard timeout: a wedged SDK call must never freeze
                         # the watch (it silenced the heartbeat for 2.5h on

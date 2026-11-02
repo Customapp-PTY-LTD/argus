@@ -460,6 +460,70 @@ var _dataFunctions = function () {
             return error ? { success: false, error: error.message } : { success: true };
         },
 
+        // ── MetaApi key desk ────────────────────────────────────────────
+        // The key is a secret: credential_submissions is insert-only for the
+        // portal (a key can be filed, never read back), so everything here
+        // that READS names its columns and none of it returns a token.
+
+        /** What the bot says about the key in use. None of it is secret. */
+        getBrokerKeyStatus: async function () {
+            if (!this.isLive()) return { live: false };
+            const { data, error } = await this.getSupabase()
+                .from('bot_status')
+                .select('metaapi_account_id, metaapi_token_expires, metaapi_token_source, broker_connected, last_heartbeat')
+                .eq('id', 1).maybeSingle();
+            if (error || !data) {
+                if (error) console.error('getBrokerKeyStatus:', error.message);
+                return { live: true, known: false };
+            }
+            const expires = data.metaapi_token_expires ? Date.parse(data.metaapi_token_expires) : null;
+            return {
+                live: true,
+                known: expires !== null,
+                accountId: data.metaapi_account_id || null,
+                expiresAt: expires,
+                daysLeft: expires === null ? null : Math.floor((expires - Date.now()) / 86400000),
+                source: data.metaapi_token_source || null,
+                brokerConnected: !!data.broker_connected
+            };
+        },
+
+        /** Test a pasted key against MetaApi from the browser. Files nothing. */
+        testMetaApiKey: async function (token) {
+            const status = await this.getBrokerKeyStatus();
+            return metaApiKey.test(token, status.accountId);
+        },
+
+        /** File a key for the bot to pick up. Re-checks the shape first. */
+        submitMetaApiKey: async function (token) {
+            if (!this.isLive()) return { success: false, error: 'no backend' };
+            const offline = metaApiKey.check(token);
+            if (!offline.ok) return { success: false, error: offline.message };
+            // No .select(): the insert returns nothing, and the token is
+            // never echoed back.
+            const { error } = await this.getSupabase()
+                .from('credential_submissions')
+                .insert({ provider: 'metaapi', token: token.trim() });
+            return error ? { success: false, error: error.message } : { success: true };
+        },
+
+        /** Newest submissions and what the bot did with them. `unavailable`
+         *  means the table is not there yet (migration not applied). */
+        getKeySubmissions: async function ({ limit = 5 } = {}) {
+            if (!this.isLive()) return { rows: [], unavailable: true };
+            const { data, error } = await this.getSupabase()
+                .from('credential_submissions')
+                .select('id, at, status, result, token_expires, processed_at')
+                .eq('provider', 'metaapi')
+                .order('id', { ascending: false })
+                .limit(limit);
+            if (error) {
+                console.error('getKeySubmissions:', error.message);
+                return { rows: [], unavailable: true };
+            }
+            return { rows: data || [], unavailable: false };
+        },
+
         /** The header kill switch — targeted flip, nothing else touched. */
         setRunWindow: async function (startIso, endIso) {
             if (!this.isLive()) return { success: false, error: 'no backend' };

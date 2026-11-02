@@ -23,6 +23,9 @@ account_id = ""
 # Legacy alternative (MT5 via MetaApi cloud bridge) - parked: their free tier
 # does not cover account deployment. See decision log 2026-08-06.
 account_id = ""
+# The token is a 90-day JWT. To renew it, paste the new one into the portal
+# (Settings > Broker connection): a key saved there outranks this one until it
+# expires, then this one is used again. Editing it here (SSM) still works.
 token = ""
 # Optional early warning: the date MetaApi credits run out (read it off the
 # MetaApi billing page after each top-up). The daily healthcheck counts down

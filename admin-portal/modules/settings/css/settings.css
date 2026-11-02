@@ -21,6 +21,23 @@
     color: var(--ag-long);
 }
 
+.ag-key-result {
+    font-family: var(--ag-font-mono);
+    font-size: 0.76rem;
+    color: var(--ag-text-muted);
+    white-space: pre-line;
+}
+.ag-key-result.ag-key-ok { color: var(--ag-long); }
+.ag-key-result.ag-key-bad { color: var(--ag-short); }
+.ag-key-log {
+    list-style: none;
+    padding: 0;
+    font-family: var(--ag-font-mono);
+    font-size: 0.7rem;
+    color: var(--ag-text-faint);
+}
+.ag-key-log li { margin-bottom: 0.2rem; }
+
 .ag-settings-env {
     display: grid;
     grid-template-columns: auto 1fr;

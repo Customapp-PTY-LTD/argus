@@ -15,6 +15,8 @@ import os
 import tomllib
 from pathlib import Path
 
+from . import credentials
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -62,4 +64,8 @@ def load() -> dict:
             "config/settings.toml and fill in [supabase], or set "
             "ARGUS_SUPABASE_URL / ARGUS_SUPABASE_SERVICE_KEY."
         )
+
+    # A MetaApi key pasted into the portal outranks the one in settings.toml
+    # (unless expired). Done here so every consumer sees the same token.
+    credentials.overlay_portal_token(data)
     return data
