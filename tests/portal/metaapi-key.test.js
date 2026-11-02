@@ -134,6 +134,89 @@ test('each MetaApi answer maps to a clear stage', async () => {
     }
 });
 
+// A fetch that answers each call in turn: [[status, body], ...].
+function stubSequence(answers, calls) {
+    let i = 0;
+    return async (url, init) => {
+        calls.push({ url, init });
+        const [status, body] = answers[Math.min(i++, answers.length - 1)];
+        return { status, ok: status >= 200 && status < 300, json: async () => body };
+    };
+}
+
+test('a 404 asks what the key CAN see and names those accounts with their ids', async () => {
+    const calls = [];
+    const key = makeKey(60, 'LISTSALT');
+    const r = await metaApiKey.test(key, ACCOUNT, {
+        fetch: stubSequence([[404, { message: 'not found' }], [200, [
+            { _id: 'aaaa1111-2222-3333-4444-555566667777', name: 'argus demo', login: 416323833,
+              server: 'Exness-MT5Trial14', state: 'DEPLOYED' },
+            { _id: 'bbbb1111-2222-3333-4444-555566667777', name: 'old', login: '414117435',
+              server: 'Exness-MT5Trial6', state: 'UNDEPLOYED' }
+        ]]], calls),
+        now: NOW
+    });
+    assert.equal(r.ok, false);
+    assert.equal(r.stage, 'not-found');
+    assert.equal(calls.length, 2);
+    assert.ok(calls[1].url.endsWith('/users/current/accounts?limit=50'), calls[1].url);
+    assert.deepEqual(calls[1].init.headers, { 'auth-token': key });
+    assert.equal(calls[1].url.includes(key), false, 'the key must not be in the URL');
+    assert.match(r.message, /cannot see the bot's MetaApi account \(ee003d70/);
+    assert.match(r.message, /argus demo \| 416323833 @ Exness-MT5Trial14 \| DEPLOYED {2}\(id aaaa1111-2222-3333-4444-555566667777\)/);
+    assert.match(r.message, /414117435 @ Exness-MT5Trial6/);
+    assert.equal(r.visible.length, 2);
+    assert.equal(JSON.stringify(r).includes('LISTSALT'), false, 'the key must never appear in the result');
+});
+
+test('the list may come back wrapped as {items: [...]}, and is capped at 10', async () => {
+    const many = Array.from({ length: 15 }, (_, n) => ({ _id: 'id-' + n, name: 'acc' + n }));
+    const r = await metaApiKey.test(makeKey(60), ACCOUNT, {
+        fetch: stubSequence([[404, {}], [200, { items: many, count: 15 }]], []), now: NOW
+    });
+    assert.equal(r.visible.length, 10);
+});
+
+test('a failing or non-list answer keeps the plain 404 message', async () => {
+    for (const second of [[500, {}], [200, { unexpected: true }], [200, 'text']]) {
+        const r = await metaApiKey.test(makeKey(60), ACCOUNT, {
+            fetch: stubSequence([[404, {}], second], []), now: NOW
+        });
+        assert.equal(r.stage, 'not-found');
+        assert.equal(r.visible, null);
+        assert.match(r.message, /different MetaApi profile/);
+    }
+    const down = await metaApiKey.test(makeKey(60), ACCOUNT, {
+        fetch: async (url) => {
+            if (url.endsWith('/accounts?limit=50')) throw new TypeError('Failed to fetch');
+            return { status: 404, ok: false, json: async () => ({}) };
+        }, now: NOW
+    });
+    assert.equal(down.visible, null);
+    assert.match(down.message, /different MetaApi profile/);
+});
+
+test('an empty list says the key belongs to a profile with no accounts', async () => {
+    const r = await metaApiKey.test(makeKey(60), ACCOUNT, {
+        fetch: stubSequence([[404, {}], [200, []]], []), now: NOW
+    });
+    assert.deepEqual(r.visible, []);
+    assert.match(r.message, /no accounts at all/);
+});
+
+test('hostile account fields are cut down to short plain strings', async () => {
+    const r = await metaApiKey.test(makeKey(60), ACCOUNT, {
+        fetch: stubSequence([[404, {}], [200, [
+            { _id: { evil: true }, name: '<img src=x onerror=alert(1)>'.repeat(10), login: ['x'], server: null }
+        ]]], []), now: NOW
+    });
+    const a = r.visible[0];
+    assert.equal(a.id, '');
+    assert.equal(a.login, '');
+    assert.equal(a.server, '');
+    assert.ok(a.name.length <= 60);
+});
+
 test('a network or CORS failure says the key was NOT tested', async () => {
     const r = await metaApiKey.test(makeKey(60), ACCOUNT, {
         fetch: async () => { throw new TypeError('Failed to fetch'); }, now: NOW

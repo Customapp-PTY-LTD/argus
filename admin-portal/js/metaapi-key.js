@@ -81,6 +81,46 @@
         return String(text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
     }
 
+    /** The accounts this key CAN see (read-only GET), as short plain strings,
+     *  or null if MetaApi cannot be asked or does not answer with a list. The
+     *  key travels only in the auth-token header. */
+    async function visibleAccounts(token, doFetch) {
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = controller ? setTimeout(function () { controller.abort(); }, TIMEOUT_MS) : null;
+        const short = function (v) { return (typeof v === 'string' || typeof v === 'number') ? String(v).slice(0, 60) : ''; };
+        try {
+            const resp = await doFetch(API + '/users/current/accounts?limit=50', {
+                headers: { 'auth-token': token },
+                signal: controller ? controller.signal : undefined
+            });
+            if (!resp.ok) return null;
+            const data = await resp.json();
+            const items = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : null);
+            if (!items) return null;
+            return items.slice(0, 10).map(function (a) {
+                a = a || {};
+                return { id: short(a._id), name: short(a.name), login: short(a.login),
+                         server: short(a.server), state: short(a.state) };
+            });
+        } catch (e) {
+            return null;
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
+    }
+
+    function notFoundMessage(accountId, visible) {
+        const base = 'The key works but cannot see the bot\'s MetaApi account (' + accountId + ').';
+        if (visible === null) return base + ' It was probably created under a different MetaApi profile.';
+        if (!visible.length) return base + ' This key belongs to a MetaApi profile with no accounts at all.';
+        const lines = visible.map(function (a) {
+            const who = [a.name, [a.login, a.server].filter(Boolean).join(' @ '), a.state].filter(Boolean).join(' | ');
+            return '  - ' + who + '  (id ' + a.id + ')';
+        });
+        return base + '\nThis key can see:\n' + lines.join('\n') +
+            '\nIf one of these is the bot\'s account under a new id, the bot\'s account id has to be updated in its settings - it is not set from this page.';
+    }
+
     /**
      * Ask MetaApi whether this key can see the bot's account.
      * opts: { fetch, now } for tests. Never throws.
@@ -126,8 +166,11 @@
                      message: 'MetaApi refused the request (403) - the key is real but not allowed this. Credits or permissions? ' + said };
         }
         if (resp.status === 404) {
-            return { ok: false, stage: 'not-found',
-                     message: 'The key works but cannot see the bot\'s MetaApi account. It was probably created under a different MetaApi profile.' };
+            // Say WHAT the key can see, so "different profile" versus "the
+            // account was re-created under a new id" is visible, not guessed.
+            const visible = await visibleAccounts(t, doFetch);
+            return { ok: false, stage: 'not-found', visible: visible,
+                     message: notFoundMessage(accountId, visible) };
         }
         if (!resp.ok) {
             return { ok: false, stage: 'http', message: 'MetaApi answered HTTP ' + resp.status + '. ' + said };
