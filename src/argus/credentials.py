@@ -1,7 +1,8 @@
 """The MetaApi key desk - the bot's half of "paste the key in the portal".
 
-The MetaApi token is a 90-day JWT, and renewing it used to mean editing the
-whole settings file in SSM and redeploying the box. Now the Settings page files
+The MetaApi token is a JWT - 90 days unless it was made unlimited (no `exp`
+claim) - and renewing it used to mean editing the whole settings file in SSM
+and redeploying the box. Now the Settings page files
 the new key in `credential_submissions` (insert-only for portal users - they
 can never read a key back), and this module picks it up:
 
@@ -56,6 +57,20 @@ def token_expiry(token: str, now: datetime.datetime | None = None):
         return None, None
 
 
+def never_expires(token) -> bool:
+    """True for an "unlimited" MetaApi key: a readable JWT whose payload has
+    real content but no `exp` claim. False for anything unreadable or empty
+    (not trusted) and for any key that carries an expiry. The signature is
+    not checked - only MetaApi can do that."""
+    try:
+        p = token.split(".")[1]
+        p += "=" * (-len(p) % 4)
+        claims = json.loads(base64.urlsafe_b64decode(p))
+    except Exception:
+        return False
+    return isinstance(claims, dict) and bool(claims) and "exp" not in claims
+
+
 def check_token(token, now: datetime.datetime | None = None) -> str | None:
     """None if the key is worth trying, else the reason it is not."""
     if not isinstance(token, str) or not token.strip():
@@ -64,7 +79,9 @@ def check_token(token, now: datetime.datetime | None = None) -> str | None:
         return "not a MetaApi key (expected three dot-separated parts)"
     exp, _ = token_expiry(token, now)
     if exp is None:
-        return "no expiry could be read from this key"
+        # An unlimited key has no expiry to read - that is fine. A key we
+        # cannot read at all is not.
+        return None if never_expires(token) else "no expiry could be read from this key"
     if exp <= (now or _utc_now()):
         return f"this key expired on {exp:%Y-%m-%d}"
     return None
@@ -103,7 +120,7 @@ def overlay_portal_token(settings: dict) -> None:
 @dataclass
 class AppliedKey:
     token: str
-    expires: datetime.datetime
+    expires: datetime.datetime | None     # None = an unlimited key
     submission_id: int
 
 
@@ -162,7 +179,8 @@ class CredentialDesk:
                   else "applied - the broker is connected and keeps its session; "
                        "the new key takes over at the next reconnect")
         self._sb.update(TABLE, {"id": row["id"]}, {
-            "status": "applied", "token_expires": expires.isoformat(),
+            "status": "applied",
+            "token_expires": expires.isoformat() if expires else None,
             "result": result, "processed_at": now.isoformat()})
         self._supersede_older(row["id"])
         # The desk owns the shared settings dict's key, so what publish() tells
@@ -171,7 +189,7 @@ class CredentialDesk:
         cfg["token"] = token
         cfg["token_source"] = "portal"
         print(f"  key submission #{row['id']} applied "
-              f"(expires {expires:%Y-%m-%d})")
+              f"({'expires ' + format(expires, '%Y-%m-%d') if expires else 'no expiry'})")
         self._needs_publish = True
         return AppliedKey(token=token, expires=expires, submission_id=row["id"])
 

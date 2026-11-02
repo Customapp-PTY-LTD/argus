@@ -36,7 +36,7 @@ import json
 from . import config
 from .alerts import classify, credits_days_left
 from .broker.metaapi_client import BrokerError, MetaApiBroker
-from .credentials import token_expiry
+from .credentials import never_expires, token_expiry
 from .report import send
 from .storage.supabase_client import SupabaseClient
 
@@ -94,7 +94,12 @@ def check(settings: dict) -> dict:
     out["token_expires"] = exp.isoformat() if exp else None
     out["token_days_left"] = days
     out["token_source"] = mcfg.get("token_source", "settings")
-    if days is None:
+    out["token_unlimited"] = exp is None and never_expires(mcfg.get("token", ""))
+    if out["token_unlimited"]:
+        # An unlimited key never needs renewing: a note, never a renewal mail.
+        out["notes"].append(
+            f"MetaApi token has no expiry (unlimited key from the {out['token_source']})")
+    elif days is None:
         out["problems"].append("MetaApi token could not be decoded - is it valid?")
     elif days <= 0:
         out["problems"].append(
@@ -193,6 +198,10 @@ def render(r: dict) -> str:
     notes = "".join(
         f'<tr><td style="padding:4px 0;color:#5f6368">{n}</td></tr>'
         for n in r["notes"])
+    token_line = ("Token has no expiry (unlimited key)."
+                  if r.get("token_unlimited") else
+                  f"Token expires {str(r.get('token_expires'))[:10]} "
+                  f"({r.get('token_days_left')} days).")
     return f"""<div style="font-family:-apple-system,Segoe UI,sans-serif;max-width:620px">
 <h2 style="margin:0 0 4px">argus broker check</h2>
 <div style="color:#5f6368;font-size:13px">{r['at'][:19]} UTC</div>
@@ -200,7 +209,7 @@ def render(r: dict) -> str:
 <hr style="border:0;border-top:1px solid #e0e0e0;margin:16px 0">
 <table style="width:100%;border-collapse:collapse;font-size:13px">{notes}</table>
 <div style="margin-top:14px;font-size:12px;color:#5f6368">
-Token expires {str(r.get('token_expires'))[:10]} ({r.get('token_days_left')} days).
+{token_line}
 Sent only when something needs attention.</div></div>"""
 
 

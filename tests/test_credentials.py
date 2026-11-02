@@ -40,6 +40,11 @@ def make_token(days_from_now: float, salt: str = "a") -> str:
     return f"{b64({'alg': 'RS512'})}.{b64({'exp': int(exp.timestamp()), 's': salt})}.sig{salt}"
 
 
+def make_unlimited_token(salt: str = "a") -> str:
+    """An 'unlimited' MetaApi key: real claims, no `exp`."""
+    return f"{b64({'alg': 'RS512'})}.{b64({'_id': 'k1', 'tokenId': salt})}.sig{salt}"
+
+
 class FakeSupabase:
     """select/update over a list of dicts, with the filter shapes the desk uses:
     plain equality, and PostgREST's 'not.is.null'."""
@@ -124,6 +129,24 @@ class TokenChecks(unittest.TestCase):
         reason = check_token(make_token(-1), NOW)
         self.assertIn("expired on 2026-11-01", reason)
 
+    def test_an_unlimited_key_with_no_expiry_passes(self):
+        tok = make_unlimited_token()
+        self.assertIsNone(check_token(tok, NOW))
+        self.assertTrue(credentials.never_expires(tok))
+        self.assertEqual(token_expiry(tok, NOW), (None, None))
+
+    def test_never_expires_is_false_for_anything_we_cannot_vouch_for(self):
+        b64_list = base64.urlsafe_b64encode(b"[1]").decode().rstrip("=")
+        for tok in (make_token(30), "aaa.e30.ccc", "a.!!!.c", "", None,
+                    f"aaa.{b64_list}.ccc"):
+            self.assertFalse(credentials.never_expires(tok), repr(tok))
+
+    def test_an_unreadable_or_empty_payload_is_still_refused(self):
+        # an empty object, and a payload that is not JSON at all: not an
+        # unlimited key, just junk
+        for tok in ("aaa.e30.ccc", "aaa.AAAA.ccc"):
+            self.assertIn("no expiry", check_token(tok, NOW))
+
     def test_healthcheck_reads_expiry_through_the_same_function(self):
         self.assertIs(healthcheck.token_expiry, credentials.token_expiry)
 
@@ -156,6 +179,22 @@ class DeskTests(unittest.TestCase):
         self.assertEqual(values["metaapi_token_source"], "portal")
         self.assertEqual(settings["metaapi"]["token"], tok)
         self.assertEqual(settings["metaapi"]["token_source"], "portal")
+
+    def test_an_unlimited_key_is_applied_with_no_expiry_and_the_portal_is_told(self):
+        tok = make_unlimited_token()
+        sb, _, desk, settings = self._desk([pending(1, tok)])
+        with mock.patch.object(credentials, "_utc_now", return_value=NOW):
+            got = desk.process(broker_up=True)
+        self.assertEqual(got.token, tok)
+        self.assertIsNone(got.expires)
+        row = sb.row(1)
+        self.assertEqual(row["status"], "applied")
+        self.assertIsNone(row["token_expires"])
+        values = [u for u in sb.updates if u[0] == "bot_status"][-1][2]
+        self.assertIsNone(values["metaapi_token_expires"])
+        # the source is what tells the portal "reported, and it never expires"
+        self.assertEqual(values["metaapi_token_source"], "portal")
+        self.assertEqual(settings["metaapi"]["token"], tok)
 
     def test_a_rejected_key_leaves_the_working_one_in_place(self):
         sb, _, desk, settings = self._desk([pending(1, make_token(-3))])
@@ -357,6 +396,21 @@ class HealthcheckTextTests(unittest.TestCase):
         text = " ".join(out["problems"])
         self.assertIn("Settings > Broker connection", text)
         self.assertIn("/argus/settings_toml", text)
+
+    def test_an_unlimited_key_is_a_note_never_a_renewal_mail(self):
+        out = self._check(make_unlimited_token())
+        # (the harness has no database, so unrelated bot_status problems exist)
+        self.assertEqual([p for p in out["problems"] if "token" in p.lower()], [])
+        self.assertTrue(out["token_unlimited"])
+        self.assertIsNone(out["token_days_left"])
+        self.assertTrue(any("no expiry" in n for n in out["notes"]))
+        self.assertIn("no expiry", healthcheck.render(out))
+        self.assertNotIn("None days", healthcheck.render(out))
+
+    def test_an_undecodable_key_is_still_a_problem(self):
+        out = self._check("aaa.e30.ccc")
+        self.assertFalse(out["token_unlimited"])
+        self.assertTrue(any("could not be decoded" in p for p in out["problems"]))
 
     def test_the_note_names_where_the_key_came_from(self):
         out = self._check(make_token(60), source="portal")
