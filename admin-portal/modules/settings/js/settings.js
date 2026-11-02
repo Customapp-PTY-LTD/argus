@@ -168,7 +168,7 @@ function renderEnvInfo() {
 // in a URL or localStorage, and every result below is written with
 // textContent, never innerHTML.
 
-let agKeyTested = null;      // the exact key string that last passed Test
+let agKeyTested = null;      // the exact { token, accountId } pair that last passed Test
 
 async function initializeBrokerKey() {
     agKeyTested = null;
@@ -177,28 +177,62 @@ async function initializeBrokerKey() {
 
     if (!form.dataset.bound) {
         form.dataset.bound = 'true';
-        const input = document.getElementById('agKeyInput');
-        const testBtn = document.getElementById('agKeyTest');
-        const saveBtn = document.getElementById('agKeySave');
+        const f = {
+            input: document.getElementById('agKeyInput'),
+            acct: document.getElementById('agAccountInput'),
+            testBtn: document.getElementById('agKeyTest'),
+            saveBtn: document.getElementById('agKeySave')
+        };
 
-        // Any edit voids a previous test: Save only ever files the exact key
-        // that passed.
-        input.addEventListener('input', () => {
+        // Any edit to either field voids a previous test: Save only ever files
+        // the exact pair that passed.
+        const voidTest = () => {
             agKeyTested = null;
-            saveBtn.disabled = true;
-            saveBtn.textContent = 'Save key';
+            f.saveBtn.disabled = true;
+            f.saveBtn.textContent = 'Save';
             setKeyResult('', '');
-        });
-        testBtn.addEventListener('click', () => onKeyTest(input, testBtn, saveBtn));
-        form.addEventListener('submit', (e) => onKeySave(e, input, testBtn, saveBtn));
+            setKeyAccounts([], f);
+        };
+        f.input.addEventListener('input', voidTest);
+        f.acct.addEventListener('input', voidTest);
+        f.testBtn.addEventListener('click', () => onKeyTest(f));
+        form.addEventListener('submit', (e) => onKeySave(e, f));
     }
 
     if (!dataFunctions.isLive()) {
         document.getElementById('agKeyTest').disabled = true;
         setKeyResult('No backend connected - the key desk needs the database.', 'bad');
     }
-    await renderKeyStatus();
+    const status = await renderKeyStatus();
+    // Prefill the account the bot uses now, so a plain renewal is still just
+    // "paste the key".
+    const acct = document.getElementById('agAccountInput');
+    if (status && status.accountId && acct && !acct.value) acct.value = status.accountId;
     await renderKeyLog();
+}
+
+// The accounts a failing Test found for the key: one click fills the id field.
+// Written with textContent; the id only ever goes into an input's value.
+function setKeyAccounts(list, f) {
+    const el = document.getElementById('agKeyAccounts');
+    if (!el) return;
+    el.replaceChildren();
+    (list || []).filter(a => a && a.id).forEach(a => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn btn-outline-secondary btn-sm ag-key-account';
+        const who = [a.name, [a.login, a.server].filter(Boolean).join(' @ '), a.state].filter(Boolean).join(' | ');
+        b.textContent = who + '  (' + a.id.slice(0, 8) + '...)';
+        b.addEventListener('click', () => {
+            f.acct.value = a.id;
+            agKeyTested = null;
+            f.saveBtn.disabled = true;
+            f.saveBtn.textContent = 'Save';
+            setKeyAccounts([], f);
+            setKeyResult('Account id filled in. Press Test connection to check the pair.', '');
+        });
+        el.append(b);
+    });
 }
 
 function setKeyResult(text, kind) {
@@ -218,37 +252,40 @@ function agKeyDate(ms) {
     return new Date(ms).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-async function onKeyTest(input, testBtn, saveBtn) {
-    const token = input.value.trim();
+async function onKeyTest(f) {
+    const token = f.input.value.trim();
+    const accountId = f.acct.value.trim();
     agKeyTested = null;
-    saveBtn.disabled = true;
-    saveBtn.textContent = 'Save key';
-    testBtn.disabled = true;
+    f.saveBtn.disabled = true;
+    f.saveBtn.textContent = 'Save';
+    f.testBtn.disabled = true;
+    setKeyAccounts([], f);
     setKeyResult('Testing against MetaApi...', '');
-    const r = await dataFunctions.testMetaApiKey(token);
-    testBtn.disabled = false;
-    // The field was edited while MetaApi was answering: that answer is about
-    // a different key.
-    if (input.value.trim() !== token) return;
+    const r = await dataFunctions.testMetaApiKey(token, accountId);
+    f.testBtn.disabled = false;
+    // A field was edited while MetaApi was answering: that answer is about a
+    // different pair.
+    if (f.input.value.trim() !== token || f.acct.value.trim() !== accountId) return;
     if (!r.ok && r.stage === 'network') {
         // The browser could not reach MetaApi at all - that says nothing about
         // the key (it passed the offline shape/expiry checks), so Save is
         // offered, plainly labelled. The bot's own connect is then the test
         // and its answer shows in the log below. A verdict FROM MetaApi
         // (rejected, not found...) never gets this.
-        agKeyTested = token;
-        saveBtn.disabled = false;
-        saveBtn.textContent = 'Save without testing';
+        agKeyTested = { token: token, accountId: accountId };
+        f.saveBtn.disabled = false;
+        f.saveBtn.textContent = 'Save without testing';
         setKeyResult(r.message + '\nThe key looks valid (' + offlineLife(token) +
             '). You can save it anyway - the bot will try it and report back below.', 'bad');
         return;
     }
     if (!r.ok) {
         setKeyResult(r.message, 'bad');
+        setKeyAccounts(r.visible, f);
         return;
     }
-    agKeyTested = token;
-    saveBtn.disabled = false;
+    agKeyTested = { token: token, accountId: accountId };
+    f.saveBtn.disabled = false;
     const a = r.account || {};
     const lines = ['Connection OK - MetaApi accepts this key.'];
     const who = [a.name, a.server].filter(Boolean).join(' on ');
@@ -257,33 +294,34 @@ async function onKeyTest(input, testBtn, saveBtn) {
         lines.push('Account state: ' + [a.state, a.connectionStatus].filter(Boolean).join(' / '));
     }
     lines.push(r.never
-        ? 'This key never expires - no renewal needed. Press Save key to use it.'
-        : 'Key expires ' + agKeyDate(r.expiresAt) + ' (' + r.daysLeft + ' days). Press Save key to use it.');
+        ? 'This key never expires - no renewal needed. Press Save to use it.'
+        : 'Key expires ' + agKeyDate(r.expiresAt) + ' (' + r.daysLeft + ' days). Press Save to use it.');
     setKeyResult(lines.join('\n'), 'ok');
 }
 
-async function onKeySave(e, input, testBtn, saveBtn) {
+async function onKeySave(e, f) {
     e.preventDefault();
-    const token = input.value.trim();
-    if (!agKeyTested || token !== agKeyTested) {
-        setKeyResult('Test this exact key first.', 'bad');
-        saveBtn.disabled = true;
+    const token = f.input.value.trim();
+    const accountId = f.acct.value.trim();
+    if (!agKeyTested || token !== agKeyTested.token || accountId !== agKeyTested.accountId) {
+        setKeyResult('Test this exact key and account first.', 'bad');
+        f.saveBtn.disabled = true;
         return;
     }
-    saveBtn.disabled = true;
-    testBtn.disabled = true;
+    f.saveBtn.disabled = true;
+    f.testBtn.disabled = true;
     const before = await dataFunctions.getKeySubmissions({ limit: 1 });
     const baselineId = (before.rows[0] && before.rows[0].id) || 0;
-    const res = await dataFunctions.submitMetaApiKey(token);
-    testBtn.disabled = false;
+    const res = await dataFunctions.submitMetaApiKey(token, accountId);
+    f.testBtn.disabled = false;
     if (!res.success) {
         setKeyResult('Save failed: ' + res.error, 'bad');
-        saveBtn.disabled = false;
+        f.saveBtn.disabled = false;
         return;
     }
-    input.value = '';
+    f.input.value = '';
     agKeyTested = null;
-    saveBtn.textContent = 'Save key';
+    f.saveBtn.textContent = 'Save';
     setKeyResult('Saved. Waiting for the bot to pick it up...', '');
     await awaitKeyVerdict(baselineId);
 }
@@ -311,7 +349,7 @@ async function awaitKeyVerdict(baselineId) {
 
 async function renderKeyStatus() {
     const el = document.getElementById('agKeyStatus');
-    if (!el) return;
+    if (!el) return null;
     const s = await dataFunctions.getBrokerKeyStatus();
     const rows = [];
     if (!s.live) {
@@ -328,6 +366,7 @@ async function renderKeyStatus() {
         rows.push(['Saved in', s.source === 'portal' ? 'this page' : 'the settings file on the box']);
         rows.push(['Broker', s.brokerConnected ? 'connected' : 'not connected']);
     }
+    if (s.live && s.accountId) rows.push(['Account', s.accountId]);
     el.replaceChildren();
     rows.forEach(([k, v]) => {
         const dt = document.createElement('dt');
@@ -336,6 +375,7 @@ async function renderKeyStatus() {
         dd.textContent = v;
         el.append(dt, dd);
     });
+    return s;
 }
 
 async function renderKeyLog() {
@@ -354,6 +394,7 @@ async function renderKeyLog() {
     }
     rows.forEach(r => {
         const when = new Date(r.at).toLocaleString('en-ZA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-        add(when + ' · ' + r.status + (r.result ? ' - ' + r.result : ''));
+        const acct = r.account_id ? ' · account ' + String(r.account_id).slice(0, 8) + '...' : '';
+        add(when + ' · ' + r.status + acct + (r.result ? ' - ' + r.result : ''));
     });
 }

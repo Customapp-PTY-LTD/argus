@@ -100,8 +100,37 @@ test('the account id is allowlisted before it goes into the URL', async () => {
         const r = await metaApiKey.test(makeKey(60), bad, { fetch: stubFetch(200, {}, calls), now: NOW });
         assert.equal(r.ok, false, String(bad));
         assert.equal(r.stage, 'account');
-        assert.equal(calls.length, 0);
+        // The bad id never reaches a URL. The only request is the fixed
+        // "which accounts can this key see" list, so the right one can be picked.
+        for (const c of calls) {
+            assert.ok(c.url.endsWith('/users/current/accounts?limit=50'), c.url);
+            assert.equal(c.url.includes('users/x'), false);
+        }
     }
+});
+
+test('with no account id, the key lists its accounts so one can be picked', async () => {
+    const calls = [];
+    const r = await metaApiKey.test(makeKey(60), '', {
+        fetch: stubFetch(200, [{ _id: 'aaaa1111-2222-3333-4444-555566667777', name: 'argus demo',
+                                 login: 416323833, server: 'Exness-MT5Trial14', state: 'DEPLOYED' }], calls),
+        now: NOW
+    });
+    assert.equal(r.ok, false);
+    assert.equal(r.stage, 'account');
+    assert.equal(r.visible.length, 1);
+    assert.equal(r.visible[0].id, 'aaaa1111-2222-3333-4444-555566667777');
+    assert.match(r.message, /Which account should this key trade on/);
+    assert.equal(calls.length, 1);
+});
+
+test('with no account id and nothing listable, it says to paste the id', async () => {
+    const r = await metaApiKey.test(makeKey(60), null, {
+        fetch: async () => { throw new TypeError('Failed to fetch'); }, now: NOW
+    });
+    assert.equal(r.stage, 'account');
+    assert.equal(r.visible, null);
+    assert.match(r.message, /Paste the MetaApi account id first/);
 });
 
 test('a passing key is sent once, only as the auth-token header, to MetaApi', async () => {
@@ -244,7 +273,7 @@ test('no result message ever contains the key', async () => {
 });
 
 // ── the data layer ──────────────────────────────────────────────────────
-function loadDataFunctions(log, { insertError = null, selectError = null } = {}) {
+function loadDataFunctions(log, { insertError = null, selectError = null, keyStub = null } = {}) {
     const client = {
         from(table) {
             const call = { table, ops: [] };
@@ -263,7 +292,7 @@ function loadDataFunctions(log, { insertError = null, selectError = null } = {})
         window: { getSupabaseClient: () => client },
         _appRouter: { hasBackend: () => true },
         randPerPoint: require(path.join(root, 'rand-per-point.js')),
-        metaApiKey, console, Date, Number, Object, Math, Promise,
+        metaApiKey: keyStub || metaApiKey, console, Date, Number, Object, Math, Promise,
     };
     vm.createContext(sandbox);
     vm.runInContext(fs.readFileSync(path.join(root, 'data-functions.js'), 'utf8')
@@ -281,6 +310,63 @@ test('filing a key inserts only provider and token, and reads nothing back', asy
     assert.equal(log[0].table, 'credential_submissions');
     // JSON round-trip: objects built inside the vm sandbox are another realm's.
     assert.deepEqual(JSON.parse(JSON.stringify(log[0].ops)), [['insert', { provider: 'metaapi', token: key }]]);
+});
+
+test('a key filed with an account id inserts the pair, trimmed, and nothing else', async () => {
+    const log = [];
+    const df = loadDataFunctions(log);
+    const key = makeKey(60);
+    const res = await df.submitMetaApiKey(key, '  ' + ACCOUNT + '  ');
+    assert.equal(res.success, true);
+    assert.deepEqual(JSON.parse(JSON.stringify(log[0].ops)),
+        [['insert', { provider: 'metaapi', token: key, account_id: ACCOUNT }]]);
+});
+
+test('a blank account id files the key alone (the bot keeps the account in use)', async () => {
+    const log = [];
+    const df = loadDataFunctions(log);
+    const key = makeKey(60);
+    for (const blank of ['', '   ', undefined, null]) {
+        log.length = 0;
+        const res = await df.submitMetaApiKey(key, blank);
+        assert.equal(res.success, true);
+        assert.deepEqual(JSON.parse(JSON.stringify(log[0].ops)),
+            [['insert', { provider: 'metaapi', token: key }]], String(blank));
+    }
+});
+
+test('a malformed account id is refused before anything reaches the database', async () => {
+    for (const bad of ['short', '../../users/x', 'abc/def/ghi/jkl', 'a b c d e f g h', ACCOUNT + '?x=1', 'x'.repeat(65)]) {
+        const log = [];
+        const df = loadDataFunctions(log);
+        const res = await df.submitMetaApiKey(makeKey(60), bad);
+        assert.equal(res.success, false, bad);
+        assert.match(res.error, /account id/);
+        assert.equal(log.length, 0, 'nothing may reach the database for ' + bad);
+    }
+});
+
+test('testing passes the pasted account id through, and the bot\'s own when blank', async () => {
+    const seen = [];
+    const stub = { check: metaApiKey.check, ACCOUNT_ID: metaApiKey.ACCOUNT_ID,
+                   test: async (token, id) => { seen.push(id); return { ok: true }; } };
+    const log = [];
+    const df = loadDataFunctions(log, { keyStub: stub });
+    await df.testMetaApiKey(makeKey(60), ACCOUNT);
+    assert.deepEqual(seen, [ACCOUNT]);
+    assert.equal(log.length, 0, 'a pasted account needs no read of the bot status');
+    await df.testMetaApiKey(makeKey(60), '');
+    assert.equal(log.length, 1, 'a blank one falls back to the bot status');
+    assert.equal(log[0].table, 'bot_status');
+});
+
+test('the submission log reads the account id column, and still never the token', async () => {
+    const log = [];
+    const df = loadDataFunctions(log);
+    await df.getKeySubmissions({ limit: 5 });
+    const cols = log[0].ops.find(o => o[0] === 'select')[1];
+    assert.match(cols, /\baccount_id\b/);
+    assert.equal(/\btoken\b(?!_)/.test(cols), false, cols);
 });
 
 test('a key that fails the offline check is not filed at all', async () => {

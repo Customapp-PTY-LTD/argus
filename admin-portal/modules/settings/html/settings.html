@@ -115,23 +115,33 @@
 
         <div class="col-lg-5">
             <div class="ag-panel mb-3" id="agKeyPanel">
-                <div class="ag-panel-title"><i class="fas fa-key"></i> Broker connection &middot; MetaApi key</div>
+                <div class="ag-panel-title"><i class="fas fa-key"></i> Broker connection &middot; MetaApi</div>
                 <dl class="ag-settings-env mb-3" id="agKeyStatus"></dl>
                 <form id="agKeyForm" autocomplete="off">
-                    <label class="form-label" for="agKeyInput">New MetaApi key</label>
+                    <label class="form-label" for="agAccountInput">MetaApi account id</label>
+                    <input type="text" class="form-control" id="agAccountInput" autocomplete="off"
+                           autocapitalize="off" spellcheck="false" maxlength="64"
+                           placeholder="app.metaapi.cloud > MT Accounts > the ID of the broker account">
+                    <div class="ag-settings-note mt-1 mb-3" id="agAccountHelp">Filled in with the account the bot uses now.
+                    Change it only if the broker account was re-created in MetaApi.</div>
+                    <label class="form-label" for="agKeyInput">MetaApi key</label>
                     <input type="password" class="form-control" id="agKeyInput" autocomplete="off"
                            autocapitalize="off" spellcheck="false" maxlength="8192"
                            placeholder="paste the token from app.metaapi.cloud">
                     <div class="d-flex align-items-center gap-2 mt-2">
                         <button type="button" class="btn btn-outline-secondary btn-sm" id="agKeyTest">Test connection</button>
-                        <button type="submit" class="btn btn-primary btn-sm" id="agKeySave" disabled>Save key</button>
+                        <button type="submit" class="btn btn-primary btn-sm" id="agKeySave" disabled>Save</button>
                     </div>
                 </form>
                 <div id="agKeyResult" class="ag-key-result mt-2" role="status" aria-live="polite"></div>
+                <div id="agKeyAccounts" class="ag-key-accounts mt-2"></div>
                 <ul id="agKeyLog" class="ag-key-log mt-2 mb-0"></ul>
-                <div class="ag-settings-note mt-2" id="agKeyHelp">A key made unlimited never needs renewing; one with a time limit stops working when it runs out. Test checks it against MetaApi from
-                this browser without saving it; Save is only possible after a passing test. The bot picks a saved key up
-                within about 15 seconds, even if it is down because the old key expired.</div>
+                <div class="ag-settings-note mt-2" id="agKeyHelp">Everything the bot needs from MetaApi is pasted here: the account id (MetaApi's
+                MT Accounts page) and a key made on the same MetaApi profile (API Access). A key made unlimited never needs
+                renewing; one with a time limit stops working when it runs out. Test checks the pair against MetaApi from this
+                browser without saving it, and lists the accounts the key can see if it cannot find yours; Save is only possible
+                after a passing test. The bot picks a saved pair up within about 15 seconds, even if it is down. Adding the
+                broker account itself (MT5 login, password, server) is done in MetaApi - it is never entered here.</div>
             </div>
             <div class="ag-panel mb-3">
                 <div class="ag-panel-title"><i class="fas fa-plug"></i> Environment</div>
