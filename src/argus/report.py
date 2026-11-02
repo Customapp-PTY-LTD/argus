@@ -48,6 +48,22 @@ def _per_point(row) -> str:
     return "&mdash;" if v is None else f"{_money(v)}/pt"
 
 
+def _points(row) -> float | None:
+    """Points the trade moved in its own favour: exit - entry for a long,
+    entry - exit for a short. None while it is open or a number is missing."""
+    try:
+        entry, exit_ = float(row["entry"]), float(row["exit"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    return (exit_ - entry) * (1 if row.get("side") == "long" else -1)
+
+
+def _pts(v) -> str:
+    """A signed point count (ASCII plus/hyphen, like the rand figures), or a
+    dash when there is none."""
+    return "&mdash;" if v is None else f"{v:+,.2f}"
+
+
 def gather(supabase: SupabaseClient) -> dict:
     now = datetime.datetime.now(datetime.timezone.utc)
     today = now.date().isoformat()
@@ -98,6 +114,13 @@ def gather(supabase: SupabaseClient) -> dict:
     halt_at = peak * (1 - dd_limit / 100) if peak and dd_limit else None
 
     realized = sum(float(t["pnl"] or 0) for t in trades if t.get("closed_at"))
+    # Points per trade, and the day's net over the closed ones (None when no
+    # trade has closed, so the email shows nothing rather than a false zero).
+    for t in trades:
+        t["pts"] = _points(t)
+    closed_pts = [t["pts"] for t in trades
+                  if t.get("closed_at") and t["pts"] is not None]
+    points_today = round(sum(closed_pts), 2) if closed_pts else None
     hb = status.get("last_heartbeat")
     hb_age = None
     if hb:
@@ -116,6 +139,7 @@ def gather(supabase: SupabaseClient) -> dict:
         "equity": equity, "day_open_equity": day_open,
         "day_change": (equity - day_open) if equity and day_open else None,
         "realized_today": round(realized, 2),
+        "points_today": points_today,
         "equity_peak": peak, "drawdown_pct": dd_pct,
         "drawdown_limit_pct": dd_limit, "halt_at": halt_at,
         "trades": trades, "open_positions": open_rows,
@@ -264,6 +288,10 @@ def render_html(d: dict) -> str:
 
     chg = d["day_change"] or 0
     chg_col = UP if chg > 0 else DOWN if chg < 0 else MUTED
+    # The day's net points, beside "realized" in the header (nothing when no
+    # trade has closed).
+    points_hdr = (f" &nbsp;&middot;&nbsp; {_pts(d['points_today'])} points"
+                  if d.get("points_today") is not None else "")
 
     def eyebrow(text, greek=""):
         g = (f"<span style=\"color:{MUTED}\"> &middot; {greek}</span>"
@@ -293,11 +321,14 @@ def render_html(d: dict) -> str:
             f"style=\"padding:0 0 7px;font-family:{MONO};font-size:9.5px;"
             f"letter-spacing:.14em;text-transform:uppercase;color:{MUTED};"
             f"font-weight:400;border-bottom:1px solid {BORDER}\">{h}</th>"
-            for h in ("instrument", "side", "per point", "entry", "exit", "p&l", "held"))
+            for h in ("instrument", "side", "per point", "entry", "exit", "points",
+                      "p&l", "held"))
         rows = ""
         for t in d["trades"]:
             pnl = t.get("pnl")
             c = UP if (pnl or 0) > 0 else DOWN if (pnl or 0) < 0 else MUTED
+            pts = t.get("pts")
+            pc = UP if (pts or 0) > 0 else DOWN if (pts or 0) < 0 else MUTED
             held = (f"{round(float(t['hold_hours']) * 60)}m"
                     if t.get("hold_hours") else "&mdash;")
             cell = (f"padding:11px 0;border-bottom:1px solid {SOFT};"
@@ -311,9 +342,28 @@ def render_html(d: dict) -> str:
                 f"<td align=\"right\" style=\"{cell};color:{MUTED}\">{_per_point(t)}</td>"
                 f"<td align=\"right\" style=\"{cell}\">{t.get('entry')}</td>"
                 f"<td align=\"right\" style=\"{cell}\">{t.get('exit') or '&mdash;'}</td>"
+                f"<td align=\"right\" style=\"{cell};color:{pc}\">{_pts(pts)}</td>"
                 f"<td align=\"right\" style=\"{cell};color:{c};font-weight:600\">"
                 f"{_money(pnl)}</td>"
                 f"<td align=\"right\" style=\"{cell};color:{MUTED}\">{held}</td>"
+                f"</tr>")
+        # The day's net, under the table: points over the closed trades and the
+        # realized P&L (the same figure the header shows).
+        if d.get("points_today") is not None:
+            tp = d["points_today"]
+            tc = UP if tp > 0 else DOWN if tp < 0 else MUTED
+            rc = (UP if (d["realized_today"] or 0) > 0
+                  else DOWN if (d["realized_today"] or 0) < 0 else MUTED)
+            tot = (f"padding:11px 0 0;font-family:{MONO};font-size:12.5px;"
+                   f"font-weight:600;border-top:1px solid {BORDER}")
+            rows += (
+                f"<tr>"
+                f"<td colspan=\"5\" style=\"{tot};color:{MUTED};font-size:11.5px;"
+                f"letter-spacing:.1em;text-transform:uppercase\">net</td>"
+                f"<td align=\"right\" style=\"{tot};color:{tc}\">{_pts(tp)}</td>"
+                f"<td align=\"right\" style=\"{tot};color:{rc}\">"
+                f"{_money(d['realized_today'])}</td>"
+                f"<td style=\"{tot}\"></td>"
                 f"</tr>")
         trades_html = (f"<table role=\"presentation\" cellpadding=0 cellspacing=0 "
                        f"width=\"100%\" style=\"border-collapse:collapse\">"
@@ -466,7 +516,7 @@ def render_html(d: dict) -> str:
   <div style="font-family:{DISPLAY};font-size:15px;color:{chg_col};
    margin-top:8px">{'+' if chg >= 0 else '&minus;'}{_money(abs(chg))} today
    <span style="color:{MUTED}">&nbsp;&middot;&nbsp; realized
-   {_money(d['realized_today'])}</span></div>
+   {_money(d['realized_today'])}{points_hdr}</span></div>
   <div style="font-family:{DISPLAY};font-size:12.5px;color:{MUTED};
    margin-top:12px;line-height:1.6">{dd_line}</div>
  </td></tr>
@@ -538,8 +588,10 @@ def run(dry_run: bool = False, no_ai: bool = False) -> dict:
 
     if dry_run:
         print(subject)
+        pts = d.get("points_today")
         print(f"\nequity {_money(d['equity'])} | day {_money(chg)} | "
-              f"realized {_money(d['realized_today'])}")
+              f"realized {_money(d['realized_today'])}"
+              f"{'' if pts is None else f' | points {pts:+,.2f}'}")
         print(f"trades {len(d['trades'])} | open {len(d['open_positions'])} | "
               f"guards {len(d['guards'])} | vetoes {sum(d['veto_counts'].values())}")
         print(f"drawdown {d['drawdown_pct']:.2f}% of "
