@@ -24,8 +24,11 @@ wrong:
                      on its own, not wait to be spotted.
   one_way_book and expectancy_drift were promoted to BLOCK on 2026-09-15
   and returned to WARN on 2026-09-16 at the operator's direction: as
-  blocks they refused every entry, and the decision to trade is his. They
-  are still right, and they are still logged on every attempt.
+  blocks they refused every entry, and the decision to trade is his.
+  one_way_book was a BLOCK again by 2026-11-05, when the operator asked to
+  trade a one-direction sell-off and every signal was a short: it is WARN
+  again from that day, still logged on every attempt but no longer
+  refusing. expectancy_drift has stayed WARN throughout.
 
   stale_brain        brain_state sat frozen at 2026-08-13 for a month while
                      the pilot kept trading its score of -0.71. The worst
@@ -46,12 +49,18 @@ BLOCK, WARN, INFO = "block", "warn", "info"
 # A book this lopsided over this many recent trades is a bias, not a view.
 # Tightened 2026-09-28 (user): September ran 141 short to 5 long, then the
 # throttled era ran 5 long to 1 short — it does not mix, it flips wholesale.
-# At ~10 trades/day a 20-trade window is about two sessions, so this refuses
-# a direction that has owned two days running. It blocks only the
-# OVER-REPRESENTED side: the opposite direction is always still available,
-# so this can throttle the rate but can never deadlock it.
+# At ~10 trades/day a 20-trade window is about two sessions, so this flags
+# a direction that has owned two days running. It flags only the
+# OVER-REPRESENTED side.
+# Severity is WARN since 2026-11-05 (user): in a one-direction sell-off every
+# signal is a short, so as a BLOCK it refused all of them while the opposite
+# direction never signalled - it throttled the bot to a standstill. The
+# finding is still written to `reviews` on every attempt. The known cost:
+# on 2026-09-11 the same short-only signal lost R360 when the market turned
+# (control/reports/deep-review-20260914145432.md).
 ONE_WAY_WINDOW = 20
 ONE_WAY_RATIO = 0.80
+ONE_WAY_SEVERITY = WARN
 # Expectancy is judged over the last N closed trades, and only once there
 # are enough of them to mean anything.
 EXPECTANCY_WINDOW = 30
@@ -250,11 +259,10 @@ def _one_way_book(supabase, side):
     ratio = same / len(rows)
     if ratio >= ONE_WAY_RATIO:
         return Finding(
-            "one_way_book", BLOCK,
+            "one_way_book", ONE_WAY_SEVERITY,
             f"{same} of the last {len(rows)} trades were also {side} "
             f"({ratio:.0%}) — this is a one-way book, so the record measures "
-            f"the trend as much as the strategy. Take the other side or take "
-            f"nothing",
+            f"the trend as much as the strategy",
             {"same_side": same, "window": len(rows), "ratio": round(ratio, 3)})
     return None
 
