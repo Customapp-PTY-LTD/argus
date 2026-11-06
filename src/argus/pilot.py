@@ -14,6 +14,7 @@ Discipline still binds, in code:
 """
 
 import datetime
+import math
 
 from . import critic, money
 from .critic import RR_MAX, RR_MIN
@@ -35,6 +36,11 @@ PLAYBOOK_MAX_WIN_RATE = 0.35  # below this (and net-negative) it's refused
 # still trade — at minimum size. Volume for the learning machine at
 # tuition prices; full exposure stays reserved for validated conviction.
 SCOUT_MIN_SCORE = 0.35
+
+# Headroom over the critic's stop_inside_noise floor, so the widened stop
+# clears it after broker-digit rounding and a little drift before the critic
+# re-reads the range.
+STOP_NOISE_MARGIN = 1.10
 
 
 def _utc_now() -> str:
@@ -72,18 +78,48 @@ def target_ratio(score: float | None, floor: float) -> float:
     return round(RR_MIN + (RR_MAX - RR_MIN) * frac, 2)
 
 
+def noise_floor_points(rules: dict, noise: float | None) -> float | None:
+    """The narrowest stop the critic's stop_inside_noise check will admit
+    (with STOP_NOISE_MARGIN headroom), in points, for this median range.
+    A fixed per-instrument stop goes stale as volatility drifts - on
+    2026-11-06 the range went 14 -> 24.5 pts and the 17 pt stop set the day
+    before was under the floor within hours. None when the range is unknown
+    (no history): the caller keeps the configured stop."""
+    if noise is None or noise <= 0:
+        return None
+    return float(math.ceil(
+        noise * float(rules.get("critic_min_stop_atr") or 0.75)
+        * STOP_NOISE_MARGIN))
+
+
 def exits_for(rules: dict, symbol: str, side: str, price: float,
-              digits: int, ratio: float | None = None) -> tuple:
+              digits: int, ratio: float | None = None,
+              noise: float | None = None) -> tuple:
     """Exit prices: point-based per instrument when configured (the user's
     scalping scale — S&P ~2pts, Dow/Nasdaq ~18pts), percent fallback.
     With `ratio` the STOP stays as configured and the target becomes that
     multiple of it (user, 2026-10-28: reward:risk between 2 and 5); without
-    it the configured target is used."""
+    it the configured target is used.
+    With `noise` (the median 30m range) the point stop WIDENS to the critic's
+    floor when the configured one has fallen under it, and never narrows. The
+    target follows: ratio x the new stop, or the configured target scaled by
+    the same factor so the configured shape survives. The percent fallback
+    ignores noise."""
     pe = (rules.get("point_exits") or {}).get(symbol)
     if pe and pe.get("tp") and pe.get("sl"):
         d = 1 if side == "long" else -1
-        sl_pts = float(pe["sl"])
-        tp_pts = sl_pts * ratio if ratio else float(pe["tp"])
+        base_sl = float(pe["sl"])
+        sl_pts = base_sl
+        floor = noise_floor_points(rules, noise)
+        widened = floor is not None and floor > base_sl
+        if widened:
+            sl_pts = floor
+        if ratio:
+            tp_pts = sl_pts * ratio
+        elif widened:
+            tp_pts = float(pe["tp"]) * sl_pts / base_sl
+        else:
+            tp_pts = float(pe["tp"])
         return (round(price - d * sl_pts, digits),
                 round(price + d * tp_pts, digits))
     sl_pct = float(rules.get("default_sl_pct") or 0.5)
@@ -99,6 +135,22 @@ def sized_lots(spec: dict, rules: dict) -> float:
     multiplier = max(1.0, float(rules.get("lot_multiplier") or 1))
     lots = min_vol * multiplier
     return max(min_vol, round(round(lots / step) * step, 2))
+
+
+def risk_scaled_lots(spec: dict, rules: dict, base_sl_pts: float,
+                     sl_pts: float) -> float:
+    """sized_lots, shrunk in proportion when the stop was widened past the
+    configured one, so the rand risk of a full stop stays what the owner set
+    (rands at risk = size x stop distance). Rounds DOWN to the volume step
+    and never goes under the broker minimum or over the unscaled size."""
+    base = sized_lots(spec, rules)
+    if base_sl_pts <= 0 or sl_pts <= base_sl_pts:
+        return base
+    min_vol = float(spec.get("minVolume") or 0.01)
+    step = float(spec.get("volumeStep") or min_vol)
+    lots = base * base_sl_pts / sl_pts
+    lots = math.floor(lots / step + 1e-9) * step   # epsilon: 0.14 / 0.01 is 13.999...
+    return round(min(base, max(min_vol, lots)), 2)
 
 
 def setup_key(side: str, indicators: dict) -> tuple[str, str]:
@@ -292,9 +344,6 @@ async def consider(broker, supabase, rules: dict, signal: dict) -> bool:
             return False
 
     spec = await broker.symbol_spec(symbol)
-    lots = sized_lots(spec, rules)
-    if probation or scout:
-        lots = float(spec.get("minVolume") or 0.01)
     digits = int(spec.get("digits", 2))
 
     quote = await broker.price(symbol)
@@ -306,8 +355,50 @@ async def consider(broker, supabase, rules: dict, signal: dict) -> bool:
         and (rules.get("guard_mode") or "learn") == "learn") else min_score
     floor = min(floor, min_score)
     ratio = target_ratio(score, floor)
+
+    # The stop follows the market's own range: when the configured stop has
+    # fallen under the critic's noise floor, widen it and shrink the size in
+    # proportion so the rand risk of a full stop is unchanged. Unknown range
+    # (no history, or the lookup fails) keeps the configured stop.
+    mins = noise = None
+    try:
+        mins = critic.horizon_minutes(supabase)
+        noise = critic.noise_scale(supabase, symbol, mins)
+    except Exception as exc:
+        print(f"  WARNING: noise lookup failed for {symbol} ({exc}) - "
+              f"keeping the configured stop")
+        noise = None
     stop_loss, take_profit = exits_for(rules, symbol, side, market_price, digits,
-                                       ratio=ratio)
+                                       ratio=ratio, noise=noise)
+    sl_pts = abs(market_price - stop_loss)
+    pe = (rules.get("point_exits") or {}).get(symbol) or {}
+    base_sl_pts = float(pe["sl"]) if pe.get("sl") and pe.get("tp") else sl_pts
+    # Sub-tick differences are price rounding, not a widening.
+    widened = sl_pts > base_sl_pts + 10 ** -digits
+    if not widened:
+        sl_pts = base_sl_pts
+    lots = risk_scaled_lots(spec, rules, base_sl_pts, sl_pts)
+    if probation or scout:
+        lots = float(spec.get("minVolume") or 0.01)
+
+    if widened:
+        # A wider stop can push one full stop past the day's loss cap even at
+        # the smallest size. Money, not lots: refuse it in rands.
+        try:
+            factors = money.load_factors(supabase)
+        except Exception:
+            factors = None
+        rpp = money.rand_per_point(lots, symbol, factors)
+        cap = float(rules.get("max_daily_loss") or 0)
+        if rpp is not None and cap > 0 and rpp * sl_pts > cap:
+            log_skip_once(supabase, symbol,
+                          f"SIZE refused {side} {symbol}: a full {sl_pts:.0f} pt stop "
+                          f"would cost R{rpp * sl_pts:.0f} at the size left after "
+                          f"scaling, over the R{cap:.0f} daily cap",
+                          signal_id=signal.get("id"))
+            print(f"  SIZE refused {side} {symbol}: R{rpp * sl_pts:.0f} at a "
+                  f"{sl_pts:.0f} pt stop is over the R{cap:.0f} daily cap")
+            return False
 
     # The critic gets the last word before money moves. It has no authority
     # of its own — it hands back facts, and a blocking one refuses here.
@@ -342,6 +433,9 @@ async def consider(broker, supabase, rules: dict, signal: dict) -> bool:
             else ' (scout: below the money bar, minimum size — learning volume)')
     reason = (f"PILOT{tier}: {signal['summary']} (score {score:+.2f}, "
               f"target {ratio:.1f}x stop)")
+    if widened:
+        reason += (f"; stop widened to {sl_pts:.0f} pts for a {noise:.1f} pt "
+                   f"{mins}m range; size scaled to hold risk")
     supabase.insert("decisions", {
         "instrument": symbol,
         "action": "open-long" if side == "long" else "open-short",
