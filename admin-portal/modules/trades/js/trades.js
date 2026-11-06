@@ -104,7 +104,7 @@ function renderTradesTable(trades) {
     const esc = dataFunctions.escapeHtml;
 
     if (!trades.length) {
-        body.innerHTML = '<tr><td colspan="10"><div class="ag-empty"><i class="fas fa-right-left"></i>The record is empty — argus has not traded yet.</div></td></tr>';
+        body.innerHTML = '<tr><td colspan="11"><div class="ag-empty"><i class="fas fa-right-left"></i>The record is empty — argus has not traded yet.</div></td></tr>';
         return;
     }
 
@@ -133,6 +133,13 @@ function renderTradesTable(trades) {
             : heldHours < 1 ? Math.round(heldHours * 60) + 'm'
             : heldHours < 24 ? heldHours.toFixed(1) + 'h'
             : Math.floor(heldHours / 24) + 'd ' + Math.round(heldHours % 24) + 'h';
+        // Index points the trade moved in its favour: a short gains when
+        // price falls, so the sign follows the side, not the price.
+        const points = (t.exit == null || !Number.isFinite(t.entry) || !Number.isFinite(t.exit)) ? null
+            : (t.side === 'long' ? t.exit - t.entry : t.entry - t.exit);
+        const pointsCell = points == null ? '—'
+            : (points >= 0 ? '+' : '-') + Math.abs(points).toFixed(2);
+        const pointsClass = points == null ? '' : (points >= 0 ? 'ag-pos' : 'ag-neg');
 
         return `
             <tr data-trade="${esc(t.id)}">
@@ -145,6 +152,7 @@ function renderTradesTable(trades) {
                 <td class="ag-trade-mono text-end">${esc(dataFunctions.formatRandPerPoint(t.randPerPoint, t.currency))}</td>
                 <td class="ag-trade-mono text-end">${t.entry}</td>
                 <td class="ag-trade-mono text-end">${t.exit == null ? '—' : t.exit}</td>
+                <td class="ag-trade-mono text-end ${pointsClass}">${pointsCell}</td>
                 <td class="ag-trade-mono text-end ${pnlClass}" ${t.closedAt ? '' : 'title="floating — refreshed live"'}>${esc(dataFunctions.formatSignedMoney(t.pnl, t.currency))}${t.closedAt ? '' : ' ~'}</td>
             </tr>`;
     }).join('');
