@@ -34,6 +34,9 @@ wrong:
                      the pilot kept trading its score of -0.71. The worst
                      bug in this project, and invisible until something
                      checked the timestamp.
+  vix_regime         2026-11-08: records whether the VIX/VXN is above its
+                     trailing median (vix.py). WARN or INFO only, never a
+                     BLOCK: a historical frequency, not a forecast.
 
 A 'block' finding refuses the trade. A 'warn' finding lets it through and
 writes the row anyway, so the pattern is visible before it costs money.
@@ -43,6 +46,8 @@ lives in critic_review.py and can only raise flags this layer enforces.
 
 import datetime
 import statistics
+
+from . import vix
 
 BLOCK, WARN, INFO = "block", "warn", "info"
 
@@ -267,6 +272,33 @@ def _one_way_book(supabase, side):
     return None
 
 
+def _vix_regime(supabase, symbol):
+    """Records the volatility regime on every attempt. Never blocks: the
+    critic states facts, and "calm" is only the latest 15m close against the
+    trailing median of the same index - a historical frequency, no edge."""
+    try:
+        r = vix.regime(supabase, symbol)
+    except Exception:
+        r = None
+    if r is None:
+        return Finding("vix_regime", INFO,
+                       f"VIX regime unknown for {symbol} "
+                       f"(no 15m VIX history yet)", {})
+    evidence = {"symbol": r["symbol"], "last": r["last"],
+                "median": r["median"], "calm": r["calm"], "n": r["n"]}
+    window = f"{vix.TRAILING_SESSIONS}-session median"
+    if r["calm"]:
+        return Finding(
+            "vix_regime", INFO,
+            f"{r['symbol']} {r['last']:.1f} at or below its {window} "
+            f"{r['median']:.1f}: calm regime", evidence)
+    return Finding(
+        "vix_regime", WARN,
+        f"{r['symbol']} {r['last']:.1f} above its {window} "
+        f"{r['median']:.1f}: the fade rule's own gate would stand aside",
+        evidence)
+
+
 def _risk_vs_equity(price, stop_loss, lots, contract_size, equity, max_pct):
     if not (equity and max_pct and contract_size):
         return None
@@ -334,6 +366,7 @@ def review_trade(supabase, rules: dict, *, symbol: str, side: str, price: float,
                         float(rules.get("critic_max_risk_pct") or 0)),
         _trades_per_day(supabase, int(rules.get("max_trades_per_day") or 0)),
         _one_way_book(supabase, side),
+        _vix_regime(supabase, symbol),
         _expectancy_drift(supabase),
     ]
     findings = [f for f in checks if f is not None]

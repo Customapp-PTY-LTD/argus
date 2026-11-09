@@ -22,7 +22,7 @@ import signal
 import sys
 import time
 
-from . import pilot
+from . import pilot, vix
 from .alerts import BrokerWatch, restart_message
 from .watchdog import LoopWatchdog
 from .analysis import TrendAnalyzer
@@ -1008,6 +1008,15 @@ class Runner:
                             print(f"  calendar: {n} USD events this week")
                         except Exception as e:
                             print(f"  calendar refresh failed: {e}")
+                    # VIX/VXN regime: keep the 15m volatility-index tail
+                    # current (~every 15 min) for the critic and the bands gate.
+                    # Off the event loop: two Yahoo calls with a 60s timeout
+                    # each would otherwise stall heartbeats for that long.
+                    if self._due("vix", 900):
+                        try:
+                            await asyncio.to_thread(vix.refresh, self._supabase)
+                        except Exception as e:
+                            print(f"  vix refresh failed: {e}")
                     # Chart-trend analysis: form opinions (~1/min), grade
                     # predictions whose horizon has passed (~1/3min).
                     # Strong opinions may open PILOT trades (paper pilot —
@@ -1022,6 +1031,12 @@ class Runner:
                             pb = self._analyzer.maybe_emit_pullback(symbol)
                             if pb and self._broker is not None:
                                 await self._try_pilot(rules, pb)
+                            # Strategy 3: Bollinger band fade. Off unless
+                            # risk_settings.bands_enabled (a missing column reads as off).
+                            if rules.get("bands_enabled"):
+                                bs = self._analyzer.maybe_emit_bands(symbol)
+                                if bs and self._broker is not None:
+                                    await self._try_pilot(rules, bs)
                     # Standing-conviction retry: a failed attempt (broker
                     # closed, timeout) must not wait out the signal cooldown
                     # while conviction stays above the bar. Every 15 min,
