@@ -30,3 +30,7 @@ config/*.bak*
 
 # DB exports - trade history and 618k candles, not git's job
 backups/
+
+# Agent Fleet: Cursor plan drafts are local scratch - keep them off dev so a plan
+# pushed to dev-agent is always a genuine new commit that runs. .cursor/rules/ stays tracked.
+.cursor/plans/
