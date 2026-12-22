@@ -733,6 +733,32 @@
       "reason": "the decision log carries the summary and the script reproduces it."
     },
     {
+      "id": "2cc35aec",
+      "type": "decision",
+      "text": "Branch cut from prod, not dev",
+      "sources": [
+        {
+          "kind": "plan",
+          "id": "abfaf978",
+          "version": 1,
+          "pointer": "closing note"
+        }
+      ],
+      "createdAt": "2026-12-22T10:04:39.271Z",
+      "updatedAt": "2026-12-22T10:04:39.271Z",
+      "approvedBy": "aidan@customapp.co.za",
+      "status": "approved",
+      "references": [
+        "src/argus/broker/metaapi_client.py",
+        "src/argus/pilot.py",
+        "src/argus/report.py",
+        "tests/test_quote_lookup.py",
+        "tests/test_report_failed_attempts.py",
+        "control/decision-log.md"
+      ],
+      "reason": "dev carries the unpromoted Index Bands code"
+    },
+    {
       "id": "2ece1881",
       "type": "open-question",
       "text": "none; prod is plan beb32601.",
@@ -885,6 +911,31 @@
       ],
       "staleSince": "2026-12-22T09:08:52.625Z",
       "staleBy": "src/argus/pilot.py"
+    },
+    {
+      "id": "33e8eee2",
+      "type": "trap",
+      "text": "No fill seen yet: at 10:01 UTC a 0.76 short was refused by the playbook (short|trend-down|mid-range banned 3W/10L live; long|trend-up|mid-range banned on its backtest), so the new price path has not yet run in a real attempt",
+      "sources": [
+        {
+          "kind": "plan",
+          "id": "abfaf978",
+          "version": 1,
+          "pointer": "closing note"
+        }
+      ],
+      "createdAt": "2026-12-22T10:04:39.271Z",
+      "updatedAt": "2026-12-22T10:04:39.271Z",
+      "approvedBy": "aidan@customapp.co.za",
+      "status": "approved",
+      "references": [
+        "src/argus/broker/metaapi_client.py",
+        "src/argus/pilot.py",
+        "src/argus/report.py",
+        "tests/test_quote_lookup.py",
+        "tests/test_report_failed_attempts.py",
+        "control/decision-log.md"
+      ]
     },
     {
       "id": "340c3910",
@@ -1548,6 +1599,31 @@
       "staleBy": "control/STATUS.md"
     },
     {
+      "id": "54a5e47f",
+      "type": "open-question",
+      "text": "Orders while the quote stream is down are unproven until a trade fills",
+      "sources": [
+        {
+          "kind": "plan",
+          "id": "abfaf978",
+          "version": 1,
+          "pointer": "closing note"
+        }
+      ],
+      "createdAt": "2026-12-22T10:04:39.271Z",
+      "updatedAt": "2026-12-22T10:04:39.271Z",
+      "approvedBy": "aidan@customapp.co.za",
+      "status": "approved",
+      "references": [
+        "src/argus/broker/metaapi_client.py",
+        "src/argus/pilot.py",
+        "src/argus/report.py",
+        "tests/test_quote_lookup.py",
+        "tests/test_report_failed_attempts.py",
+        "control/decision-log.md"
+      ]
+    },
+    {
       "id": "54eaae09",
       "type": "trap",
       "text": "Plan Guard blocks pbcopy, so a migration cannot be put on the clipboard for the developer",
@@ -1708,6 +1784,31 @@
       "why": ""
     },
     {
+      "id": "5992e29d",
+      "type": "how-it-works",
+      "text": "Tests: tests/test_quote_lookup.py and tests/test_report_failed_attempts.py",
+      "sources": [
+        {
+          "kind": "plan",
+          "id": "abfaf978",
+          "version": 1,
+          "pointer": "closing note"
+        }
+      ],
+      "createdAt": "2026-12-22T10:04:39.271Z",
+      "updatedAt": "2026-12-22T10:04:39.271Z",
+      "approvedBy": "aidan@customapp.co.za",
+      "status": "approved",
+      "references": [
+        "src/argus/broker/metaapi_client.py",
+        "src/argus/pilot.py",
+        "src/argus/report.py",
+        "tests/test_quote_lookup.py",
+        "tests/test_report_failed_attempts.py",
+        "control/decision-log.md"
+      ]
+    },
+    {
       "id": "59e21242",
       "type": "trap",
       "text": "The worktree has no config/settings.toml; scripts ran with ARGUS_SUPABASE_URL and ARGUS_SUPABASE_SERVICE_KEY exported from the main checkout's file (never printed).",
@@ -1770,6 +1871,31 @@
       "status": "approved",
       "references": [
         "supabase/migrations/20261108010000_bands_enabled.sql",
+        "control/decision-log.md"
+      ]
+    },
+    {
+      "id": "60185616",
+      "type": "how-it-works",
+      "text": "Fix: src/argus/broker/metaapi_client.py price and _candle_quote",
+      "sources": [
+        {
+          "kind": "plan",
+          "id": "abfaf978",
+          "version": 1,
+          "pointer": "closing note"
+        }
+      ],
+      "createdAt": "2026-12-22T10:04:39.271Z",
+      "updatedAt": "2026-12-22T10:04:39.271Z",
+      "approvedBy": "aidan@customapp.co.za",
+      "status": "approved",
+      "references": [
+        "src/argus/broker/metaapi_client.py",
+        "src/argus/pilot.py",
+        "src/argus/report.py",
+        "tests/test_quote_lookup.py",
+        "tests/test_report_failed_attempts.py",
         "control/decision-log.md"
       ]
     },
@@ -2338,6 +2464,31 @@
       "staleBy": "src/argus/credentials.py"
     },
     {
+      "id": "7d1d7a60",
+      "type": "trap",
+      "text": "log_skip_once writes one identical verdict per 120 minutes, so a repeated playbook refusal looks like silence; read decisions before reviews",
+      "sources": [
+        {
+          "kind": "plan",
+          "id": "abfaf978",
+          "version": 1,
+          "pointer": "closing note"
+        }
+      ],
+      "createdAt": "2026-12-22T10:04:39.271Z",
+      "updatedAt": "2026-12-22T10:04:39.271Z",
+      "approvedBy": "aidan@customapp.co.za",
+      "status": "approved",
+      "references": [
+        "src/argus/broker/metaapi_client.py",
+        "src/argus/pilot.py",
+        "src/argus/report.py",
+        "tests/test_quote_lookup.py",
+        "tests/test_report_failed_attempts.py",
+        "control/decision-log.md"
+      ]
+    },
+    {
       "id": "7e0628cc",
       "type": "how-it-works",
       "text": "scripts/oneoff-20261105-widen-us500m-stop.sh in the argus checkout (untracked, not committed); live row is risk_settings id=1 on Supabase lbjpfocprggmfenaivhk",
@@ -2831,6 +2982,32 @@
       "staleBy": "src/argus/credentials.py"
     },
     {
+      "id": "99b2f999",
+      "type": "decision",
+      "text": "Left the playbook, critic, guards and risk_settings alone",
+      "sources": [
+        {
+          "kind": "plan",
+          "id": "abfaf978",
+          "version": 1,
+          "pointer": "closing note"
+        }
+      ],
+      "createdAt": "2026-12-22T10:04:39.271Z",
+      "updatedAt": "2026-12-22T10:04:39.271Z",
+      "approvedBy": "aidan@customapp.co.za",
+      "status": "approved",
+      "references": [
+        "src/argus/broker/metaapi_client.py",
+        "src/argus/pilot.py",
+        "src/argus/report.py",
+        "tests/test_quote_lookup.py",
+        "tests/test_report_failed_attempts.py",
+        "control/decision-log.md"
+      ],
+      "reason": "the fix is only about fetching the price"
+    },
+    {
       "id": "9a351b3c",
       "type": "decision",
       "text": "tp fallback set to 26 (about 1.5x the new stop)",
@@ -3279,6 +3456,31 @@
       "staleBy": "control/STATUS.md"
     },
     {
+      "id": "abf661c4",
+      "type": "how-it-works",
+      "text": "Decision log: control/decision-log.md entry 2026-12-22",
+      "sources": [
+        {
+          "kind": "plan",
+          "id": "abfaf978",
+          "version": 1,
+          "pointer": "closing note"
+        }
+      ],
+      "createdAt": "2026-12-22T10:04:39.271Z",
+      "updatedAt": "2026-12-22T10:04:39.271Z",
+      "approvedBy": "aidan@customapp.co.za",
+      "status": "approved",
+      "references": [
+        "src/argus/broker/metaapi_client.py",
+        "src/argus/pilot.py",
+        "src/argus/report.py",
+        "tests/test_quote_lookup.py",
+        "tests/test_report_failed_attempts.py",
+        "control/decision-log.md"
+      ]
+    },
+    {
       "id": "ac89b004",
       "type": "how-it-works",
       "text": "Two-surface architecture: the bot (src/argus, Python, the API side) makes and executes decisions and logs everything with the service-role key; the admin portal (admin-portal, static SPA on the company appRouter + data-functions + modules pattern, Phoenix theme conventions, four themes) reads/writes via Supabase with the anon key and signed-in user (RLS to authenticated). Risk settings flow portal -> DB -> bot; the bot polls kill_switch every 15 s heartbeat. The portal's data-functions.js is the",
@@ -3495,6 +3697,31 @@
       "status": "approved",
       "references": [
         "supabase/migrations/20261108010000_bands_enabled.sql",
+        "control/decision-log.md"
+      ]
+    },
+    {
+      "id": "bbe36568",
+      "type": "open-question",
+      "text": "Why the live quote stream is dead is unproven; the lead is MetaApi throttling the key on its own NotFound counts, which only a look at the MetaApi side can confirm",
+      "sources": [
+        {
+          "kind": "plan",
+          "id": "abfaf978",
+          "version": 1,
+          "pointer": "closing note"
+        }
+      ],
+      "createdAt": "2026-12-22T10:04:39.271Z",
+      "updatedAt": "2026-12-22T10:04:39.271Z",
+      "approvedBy": "aidan@customapp.co.za",
+      "status": "approved",
+      "references": [
+        "src/argus/broker/metaapi_client.py",
+        "src/argus/pilot.py",
+        "src/argus/report.py",
+        "tests/test_quote_lookup.py",
+        "tests/test_report_failed_attempts.py",
         "control/decision-log.md"
       ]
     },
@@ -5120,6 +5347,31 @@
       "reason": ""
     },
     {
+      "id": "fefbef15",
+      "type": "trap",
+      "text": "The main argus checkout is on an old branch with uncommitted edits to report.py and decision-log.md that are not part of this work",
+      "sources": [
+        {
+          "kind": "plan",
+          "id": "abfaf978",
+          "version": 1,
+          "pointer": "closing note"
+        }
+      ],
+      "createdAt": "2026-12-22T10:04:39.271Z",
+      "updatedAt": "2026-12-22T10:04:39.271Z",
+      "approvedBy": "aidan@customapp.co.za",
+      "status": "approved",
+      "references": [
+        "src/argus/broker/metaapi_client.py",
+        "src/argus/pilot.py",
+        "src/argus/report.py",
+        "tests/test_quote_lookup.py",
+        "tests/test_report_failed_attempts.py",
+        "control/decision-log.md"
+      ]
+    },
+    {
       "id": "ff8840e1",
       "type": "decision",
       "text": "Docs-only change, so no box redeploy",
@@ -5261,6 +5513,21 @@
       "source": {
         "kind": "plan",
         "id": "beb32601",
+        "version": 1,
+        "pointer": "closing note"
+      }
+    },
+    {
+      "key": "open:54a5e47f",
+      "text": "Orders while the quote stream is down are unproven until a trade fills",
+      "kind": "open",
+      "entryId": "54a5e47f",
+      "askedAt": "2026-12-22T10:04:39.271Z",
+      "updatedAt": "2026-12-22T10:04:39.271Z",
+      "status": "open",
+      "source": {
+        "kind": "plan",
+        "id": "abfaf978",
         "version": 1,
         "pointer": "closing note"
       }
@@ -5516,6 +5783,21 @@
       "source": {
         "kind": "plan",
         "id": "dd4be87c",
+        "version": 1,
+        "pointer": "closing note"
+      }
+    },
+    {
+      "key": "open:bbe36568",
+      "text": "Why the live quote stream is dead is unproven; the lead is MetaApi throttling the key on its own NotFound counts, which only a look at the MetaApi side can confirm",
+      "kind": "open",
+      "entryId": "bbe36568",
+      "askedAt": "2026-12-22T10:04:39.271Z",
+      "updatedAt": "2026-12-22T10:04:39.271Z",
+      "status": "open",
+      "source": {
+        "kind": "plan",
+        "id": "abfaf978",
         "version": 1,
         "pointer": "closing note"
       }
