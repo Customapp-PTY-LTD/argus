@@ -9,12 +9,24 @@ Imports the MetaApi SDK lazily so the heartbeat service stays stdlib-only.
 """
 
 
+import asyncio
+import time
+from datetime import datetime, timezone
+
+# One live quote attempt, then candles. 8 retries over ~45s never produced a
+# quote in the 2026-12-22 probe, and each miss is a NotFound on MetaApi's books.
+QUOTE_WAIT_S = 8.0
+QUOTE_BACKOFF_S = 300.0     # after a miss, go straight to candles this long
+CANDLE_MAX_AGE_S = 120.0    # a 1m candle older than this is not a price
+
+
 class BrokerError(RuntimeError):
     pass
 
 
 class MetaApiBroker:
-    def __init__(self, token: str, account_id: str):
+    def __init__(self, token: str, account_id: str, clock=time.monotonic,
+                 utcnow=lambda: datetime.now(timezone.utc)):
         if not token or not account_id:
             raise BrokerError("MetaApi token/account_id missing — see [metaapi] in config/settings.toml")
         self._token = token
@@ -22,6 +34,9 @@ class MetaApiBroker:
         self._connection = None
         self._account = None
         self.account_currency = None
+        self._clock = clock
+        self._utcnow = utcnow
+        self._quote_retry_at: dict = {}   # symbol -> monotonic time to retry live
 
     async def connect(self) -> dict:
         """Deploy if needed, connect, sync, and verify DEMO. Returns account info."""
@@ -56,7 +71,65 @@ class MetaApiBroker:
         return await self._require_connection().get_account_information()
 
     async def price(self, symbol: str) -> dict:
-        return await self._require_connection().get_symbol_price(symbol)
+        """A {bid, ask, ...} quote for `symbol`.
+
+        The live quote stream stopped answering on 2026-11-20: MetaApi's
+        get_symbol_price raises "Specified symbol price not found" for every
+        index on this account, with or without a kept subscription and after
+        8 retries (probe 2026-12-22), while the 1m candles from the
+        historical API stayed live. Every pilot attempt died there. So: try
+        the live quote ONCE, and when it is missing fall back to a quote
+        built from the newest 1m candle (see _candle_quote), and for the next
+        QUOTE_BACKOFF_S skip the live call so a dead stream costs no time
+        and adds no NotFound errors to MetaApi's per-key counters. Any other
+        error is raised unchanged. A synthetic quote carries
+        "synthetic": True."""
+        conn = self._require_connection()
+        live_error = None
+        if self._clock() >= self._quote_retry_at.get(symbol, 0.0):
+            try:
+                quote = await asyncio.wait_for(
+                    conn.get_symbol_price(symbol, True), QUOTE_WAIT_S)
+                self._quote_retry_at.pop(symbol, None)
+                return quote
+            except Exception as exc:  # noqa: BLE001 - narrowed just below
+                if not (isinstance(exc, (asyncio.TimeoutError, TimeoutError))
+                        or "price not found" in str(exc).lower()):
+                    raise
+                self._quote_retry_at[symbol] = self._clock() + QUOTE_BACKOFF_S
+                live_error = exc
+        return await self._candle_quote(symbol, live_error)
+
+    async def _candle_quote(self, symbol: str, live_error) -> dict:
+        """A quote from the newest 1m candle: bid = its close (MT5 candles
+        are built on bids), ask = close + the candle's own spread. Refused
+        when the candle is older than CANDLE_MAX_AGE_S, so a closed market
+        or a dead feed never trades on a stale price."""
+        why = ("no live quote" if live_error is None
+               else f"no live quote ({type(live_error).__name__})")
+        candles = await self.recent_candles(symbol, "1m", 2)
+        if not candles:
+            raise BrokerError(
+                f"Specified symbol price not found: {why} for {symbol} and "
+                f"no 1m candle either")
+        last = candles[-1]
+        stamp = last.get("time")
+        if isinstance(stamp, str):
+            stamp = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+        age = (self._utcnow() - stamp).total_seconds() if stamp else None
+        if age is None or age > CANDLE_MAX_AGE_S:
+            raise BrokerError(
+                f"Specified symbol price not found: {why} for {symbol} and "
+                f"the newest 1m candle is "
+                f"{'of unknown age' if age is None else f'{age:.0f}s old'} "
+                f"(market closed or feed down)")
+        spec = await self.symbol_spec(symbol)
+        digits = int(spec.get("digits", 2))
+        point = float(spec.get("point") or 10 ** -digits)
+        bid = round(float(last["close"]), digits)
+        ask = round(bid + float(last.get("spread") or 0) * point, digits)
+        return {"symbol": symbol, "bid": bid, "ask": ask, "time": stamp,
+                "synthetic": True, "source": "1m candle close"}
 
     async def symbol_spec(self, symbol: str) -> dict:
         return await self._require_connection().get_symbol_specification(symbol)
