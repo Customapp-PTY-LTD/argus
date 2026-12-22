@@ -623,6 +623,25 @@
       "staleBy": "control/decision-log.md"
     },
     {
+      "id": "225577af",
+      "type": "decision",
+      "text": "Fold the probe into one larger plan instead of approving it on its own",
+      "sources": [
+        {
+          "kind": "plan",
+          "id": "026fc96c",
+          "version": 1,
+          "pointer": "closing note"
+        }
+      ],
+      "createdAt": "2026-12-22T15:01:04.319Z",
+      "updatedAt": "2026-12-22T15:01:04.319Z",
+      "approvedBy": "aidan@customapp.co.za",
+      "status": "approved",
+      "references": [],
+      "reason": "the owner asked for the whole fix to be done and a separate approval per step was in the way"
+    },
+    {
       "id": "22a73ca5",
       "type": "decision",
       "text": "Did not restart anything on that evidence alone",
@@ -751,6 +770,24 @@
         "control/decision-log.md"
       ],
       "reason": "the decision log carries the summary and the script reproduces it."
+    },
+    {
+      "id": "2c3c69dd",
+      "type": "how-it-works",
+      "text": "Plan that did the work: abfaf978",
+      "sources": [
+        {
+          "kind": "plan",
+          "id": "026fc96c",
+          "version": 1,
+          "pointer": "closing note"
+        }
+      ],
+      "createdAt": "2026-12-22T15:01:04.319Z",
+      "updatedAt": "2026-12-22T15:01:04.319Z",
+      "approvedBy": "aidan@customapp.co.za",
+      "status": "approved",
+      "references": []
     },
     {
       "id": "2cc35aec",
@@ -1050,6 +1087,24 @@
       ],
       "staleSince": "2026-12-22T09:08:52.626Z",
       "staleBy": "src/argus/pilot.py"
+    },
+    {
+      "id": "3ae0d409",
+      "type": "open-question",
+      "text": "Nothing left on this draft",
+      "sources": [
+        {
+          "kind": "plan",
+          "id": "026fc96c",
+          "version": 1,
+          "pointer": "closing note"
+        }
+      ],
+      "createdAt": "2026-12-22T15:01:04.319Z",
+      "updatedAt": "2026-12-22T15:01:04.319Z",
+      "approvedBy": "aidan@customapp.co.za",
+      "status": "approved",
+      "references": []
     },
     {
       "id": "3e9ded46",
@@ -1954,6 +2009,24 @@
         "supabase/migrations/20261108010000_bands_enabled.sql",
         "control/decision-log.md"
       ]
+    },
+    {
+      "id": "5fd2b198",
+      "type": "how-it-works",
+      "text": "Probe result and fix: control/decision-log.md, 2026-12-22 entry on the quote lookup",
+      "sources": [
+        {
+          "kind": "plan",
+          "id": "026fc96c",
+          "version": 1,
+          "pointer": "closing note"
+        }
+      ],
+      "createdAt": "2026-12-22T15:01:04.319Z",
+      "updatedAt": "2026-12-22T15:01:04.319Z",
+      "approvedBy": "aidan@customapp.co.za",
+      "status": "approved",
+      "references": []
     },
     {
       "id": "60185616",
@@ -2876,6 +2949,24 @@
       ],
       "staleSince": "2026-11-02T09:49:52.555Z",
       "staleBy": "control/decision-log.md"
+    },
+    {
+      "id": "89218223",
+      "type": "trap",
+      "text": "The first probe run read the old settings account because it imported src from the main argus checkout, which is on an old branch without the key-desk overlay; run probes from a worktree cut from origin/prod",
+      "sources": [
+        {
+          "kind": "plan",
+          "id": "026fc96c",
+          "version": 1,
+          "pointer": "closing note"
+        }
+      ],
+      "createdAt": "2026-12-22T15:01:04.319Z",
+      "updatedAt": "2026-12-22T15:01:04.319Z",
+      "approvedBy": "aidan@customapp.co.za",
+      "status": "approved",
+      "references": []
     },
     {
       "id": "8fbd65a0",
@@ -5650,6 +5741,21 @@
       "source": {
         "kind": "plan",
         "id": "843cc5d7",
+        "version": 1,
+        "pointer": "closing note"
+      }
+    },
+    {
+      "key": "open:3ae0d409",
+      "text": "Nothing left on this draft",
+      "kind": "open",
+      "entryId": "3ae0d409",
+      "askedAt": "2026-12-22T15:01:04.319Z",
+      "updatedAt": "2026-12-22T15:01:04.319Z",
+      "status": "open",
+      "source": {
+        "kind": "plan",
+        "id": "026fc96c",
         "version": 1,
         "pointer": "closing note"
       }
