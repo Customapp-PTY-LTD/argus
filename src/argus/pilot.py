@@ -436,6 +436,10 @@ async def consider(broker, supabase, rules: dict, signal: dict) -> bool:
     if widened:
         reason += (f"; stop widened to {sl_pts:.0f} pts for a {noise:.1f} pt "
                    f"{mins}m range; size scaled to hold risk")
+    if quote.get("synthetic"):
+        # The broker's quote stream is down; the exits were set from the
+        # newest 1m candle (MetaApiBroker.price). The fill below is the real one.
+        reason += "; exits priced from the 1m candle (no live quote from the broker)"
     supabase.insert("decisions", {
         "instrument": symbol,
         "action": "open-long" if side == "long" else "open-short",
