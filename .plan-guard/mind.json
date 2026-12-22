@@ -4196,6 +4196,31 @@
       "staleBy": "control/STATUS.md"
     },
     {
+      "id": "d97e713e",
+      "type": "rule",
+      "text": "Fix MetaApiBroker.price in src/argus/broker/metaapi_client.py: ask MetaApi for a long-lived subscription (keep_subscription=True) and retry a \"price not found\" a few times within about 25 seconds, well inside the 90 second per-attempt ceiling; any other error is raised unchanged. If the probe shows a quote still never arrives while the 1m candle is fresh (under 2 minutes old), fall back to a quote",
+      "sources": [
+        {
+          "kind": "plan",
+          "id": "abfaf978",
+          "version": 1,
+          "pointer": "step: Fix MetaApiBroker.price in src/argus/broker/metaapi_client.py: ask MetaApi for a long-lived subscription (keep_subscript"
+        }
+      ],
+      "createdAt": "2026-12-22T09:04:40.355Z",
+      "updatedAt": "2026-12-22T09:04:40.355Z",
+      "approvedBy": "auto",
+      "status": "approved",
+      "references": [
+        "src/argus/broker/metaapi_client.py",
+        "src/argus/pilot.py",
+        "src/argus/report.py",
+        "tests/test_quote_lookup.py",
+        "tests/test_report_failed_attempts.py",
+        "control/decision-log.md"
+      ]
+    },
+    {
       "id": "daae1b71",
       "type": "decision",
       "text": "Re-proposed as fa311e23 rather than running this one",
