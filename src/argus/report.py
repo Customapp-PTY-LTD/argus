@@ -64,6 +64,16 @@ def _pts(v) -> str:
     return "&mdash;" if v is None else f"{v:+,.2f}"
 
 
+def _attempt_failure(detail: str) -> str:
+    """The plain-English reason a logged "PILOT attempt ..." row failed."""
+    low = detail.lower()
+    if "price not found" in low:
+        return "no live price from the broker"
+    if "timed out" in low:
+        return "timed out at the broker"
+    return "failed at the broker"
+
+
 def gather(supabase: SupabaseClient) -> dict:
     now = datetime.datetime.now(datetime.timezone.utc)
     today = now.date().isoformat()
@@ -108,6 +118,18 @@ def gather(supabase: SupabaseClient) -> dict:
         key = (v["check_name"], v["severity"])
         veto_counts[key] = veto_counts.get(key, 0) + 1
 
+    # Attempts that never reached the critic: the broker refused or timed out
+    # (decisions rows the runner writes as "PILOT attempt ..."). The critic
+    # section used to say "no entry was attempted" while 480 of these piled
+    # up between 2026-12-14 and 12-21 (quote stream down, no trade since 20 Nov).
+    attempt_rows = supabase.select(
+        "decisions", {"at": f"gte.{since}", "detail": "like.PILOT attempt*"},
+        "detail", limit=1000) or []
+    failed_attempts = {}
+    for row in attempt_rows:
+        label = _attempt_failure(row.get("detail") or "")
+        failed_attempts[label] = failed_attempts.get(label, 0) + 1
+
     peak = float(rules.get("equity_peak") or 0) or None
     dd_pct = ((peak - equity) / peak * 100) if peak and equity else None
     dd_limit = float(rules.get("max_drawdown_pct") or 0)
@@ -144,6 +166,7 @@ def gather(supabase: SupabaseClient) -> dict:
         "drawdown_limit_pct": dd_limit, "halt_at": halt_at,
         "trades": trades, "open_positions": open_rows,
         "guards": guards, "veto_counts": veto_counts,
+        "failed_attempts": failed_attempts,
         "brain": brain,
         "config": {
             "instruments": rules.get("instruments"),
@@ -397,8 +420,21 @@ def render_html(d: dict) -> str:
         guards_html = quiet("None fired.")
 
     # ── critic ──────────────────────────────────────────────────────
+    failed_html = ""
+    if d.get("failed_attempts"):
+        total = sum(d["failed_attempts"].values())
+        failed_html = (
+            f"<div style=\"font-family:{DISPLAY};font-size:13.5px;color:{TEXT};"
+            f"padding:8px 0;border-bottom:1px solid {SOFT}\">"
+            f"<span style=\"font-family:{MONO};font-size:11px;"
+            f"letter-spacing:.1em;text-transform:uppercase;color:{DOWN}\">"
+            f"broker failed</span>&nbsp;&nbsp;"
+            f"{total} entr{'y' if total == 1 else 'ies'} never reached the critic: "
+            + "; ".join(f"{label} &times;{n}" for label, n in
+                        sorted(d["failed_attempts"].items(), key=lambda x: -x[1]))
+            + "</div>")
     if d["veto_counts"]:
-        critic_html = "".join(
+        critic_html = failed_html + "".join(
             f"<div style=\"font-family:{DISPLAY};font-size:13.5px;color:{TEXT};"
             f"padding:8px 0;border-bottom:1px solid {SOFT}\">"
             f"<span style=\"font-family:{MONO};font-size:11px;"
@@ -409,6 +445,8 @@ def render_html(d: dict) -> str:
             f"&times;{n}</span></div>"
             for (name, sev), n in sorted(d["veto_counts"].items(),
                                          key=lambda x: -x[1]))
+    elif failed_html:
+        critic_html = failed_html
     else:
         critic_html = quiet("Nothing refused &mdash; no entry was attempted.")
 
