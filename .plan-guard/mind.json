@@ -1253,6 +1253,26 @@
       "reason": "detect() only sees the last completed bar and would re-emit the same setup on 1h."
     },
     {
+      "id": "43f065da",
+      "type": "rule",
+      "text": "Run the one-off script with the apply argument: a compare-and-set update of risk_settings row 1 that only matches while guard_mode is prove and probation_enabled is false, setting guard_mode to learn and probation_enabled to true, and nothing else; plus one audit row in decisions. It prints settings flags only, never a key. If the row has changed meanwhile it aborts and writes nothing",
+      "sources": [
+        {
+          "kind": "plan",
+          "id": "6f96856d",
+          "version": 1,
+          "pointer": "step: Run the one-off script with the apply argument: a compare-and-set update of risk_settings row 1 that only matches while"
+        }
+      ],
+      "createdAt": "2026-12-22T14:56:58.740Z",
+      "updatedAt": "2026-12-22T14:56:58.740Z",
+      "approvedBy": "auto",
+      "status": "approved",
+      "references": [
+        "control/decision-log.md"
+      ]
+    },
+    {
       "id": "45076502",
       "type": "how-it-works",
       "text": "How to reach the argus database from the Mac: the scratchpad apply_metaapi_migration.sh (modes check, apply, verify, status) over the pooler aws-0-eu-west-1.pooler.supabase.com:5432 as postgres.<ref>, password from SSM /argus/db_password",
