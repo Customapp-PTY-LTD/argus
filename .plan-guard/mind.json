@@ -666,6 +666,26 @@
       ]
     },
     {
+      "id": "252adaf5",
+      "type": "trap",
+      "text": "Learn mode also turns a tripped day guard into a 2 hour cooldown instead of ending the day",
+      "sources": [
+        {
+          "kind": "plan",
+          "id": "6f96856d",
+          "version": 1,
+          "pointer": "closing note"
+        }
+      ],
+      "createdAt": "2026-12-22T15:00:43.997Z",
+      "updatedAt": "2026-12-22T15:00:43.997Z",
+      "approvedBy": "aidan@customapp.co.za",
+      "status": "approved",
+      "references": [
+        "control/decision-log.md"
+      ]
+    },
+    {
       "id": "2a98d525",
       "type": "trap",
       "text": "Do not run sibling plans in the same checkout at the same time; one plan per build batch, or separate worktrees.",
@@ -1108,6 +1128,27 @@
       "staleBy": "control/STATUS.md"
     },
     {
+      "id": "3fc38a15",
+      "type": "decision",
+      "text": "Flip both flags, not just guard_mode",
+      "sources": [
+        {
+          "kind": "plan",
+          "id": "6f96856d",
+          "version": 1,
+          "pointer": "closing note"
+        }
+      ],
+      "createdAt": "2026-12-22T15:00:43.997Z",
+      "updatedAt": "2026-12-22T15:00:43.997Z",
+      "approvedBy": "aidan@customapp.co.za",
+      "status": "approved",
+      "references": [
+        "control/decision-log.md"
+      ],
+      "reason": "probation in pilot.py needs probation_enabled true and guard_mode learn together"
+    },
+    {
       "id": "41497c5e",
       "type": "how-it-works",
       "text": "Working Postgres host for this project: aws-0-eu-west-1.pooler.supabase.com:5432 with user postgres.<ref> (aws-1 does not connect)",
@@ -1528,6 +1569,26 @@
       "reason": "an empty or undecodable payload is indistinguishable from junk, and MetaApi remains the only judge of the signature",
       "staleSince": "2026-11-02T11:44:22.296Z",
       "staleBy": "admin-portal/js/metaapi-key.js"
+    },
+    {
+      "id": "50404602",
+      "type": "open-question",
+      "text": "Whether learn mode should stay on once a probation trade has actually opened and closed; only a person can weigh that against the 2 hour cooldown behaviour",
+      "sources": [
+        {
+          "kind": "plan",
+          "id": "6f96856d",
+          "version": 1,
+          "pointer": "closing note"
+        }
+      ],
+      "createdAt": "2026-12-22T15:00:43.997Z",
+      "updatedAt": "2026-12-22T15:00:43.997Z",
+      "approvedBy": "aidan@customapp.co.za",
+      "status": "approved",
+      "references": [
+        "control/decision-log.md"
+      ]
     },
     {
       "id": "5063f341",
@@ -2186,6 +2247,26 @@
       "staleBy": "control/STATUS.md"
     },
     {
+      "id": "6aaa50c3",
+      "type": "trap",
+      "text": "By the time this was applied the quote fix alone had already got the bot trading again on non-banned setups (trades 949 to 954, first fill 10:29 UTC), so no probation trade has been seen yet",
+      "sources": [
+        {
+          "kind": "plan",
+          "id": "6f96856d",
+          "version": 1,
+          "pointer": "closing note"
+        }
+      ],
+      "createdAt": "2026-12-22T15:00:43.997Z",
+      "updatedAt": "2026-12-22T15:00:43.997Z",
+      "approvedBy": "aidan@customapp.co.za",
+      "status": "approved",
+      "references": [
+        "control/decision-log.md"
+      ]
+    },
+    {
       "id": "6c924aff",
       "type": "decision",
       "text": "Stopped at a PR to dev, no merge, no promote",
@@ -2484,6 +2565,26 @@
       "staleBy": "src/argus/credentials.py"
     },
     {
+      "id": "7d069b75",
+      "type": "trap",
+      "text": "The one-off script lived in the session scratchpad and is wiped; rollback is to set guard_mode prove and probation_enabled false on risk_settings row 1",
+      "sources": [
+        {
+          "kind": "plan",
+          "id": "6f96856d",
+          "version": 1,
+          "pointer": "closing note"
+        }
+      ],
+      "createdAt": "2026-12-22T15:00:43.997Z",
+      "updatedAt": "2026-12-22T15:00:43.997Z",
+      "approvedBy": "aidan@customapp.co.za",
+      "status": "approved",
+      "references": [
+        "control/decision-log.md"
+      ]
+    },
+    {
       "id": "7d1d7a60",
       "type": "trap",
       "text": "log_skip_once writes one identical verdict per 120 minutes, so a repeated playbook refusal looks like silence; read decisions before reviews",
@@ -2662,6 +2763,26 @@
         "tests/test_bands_emitter.py"
       ],
       "reason": "live must judge flatness on the same trailing window the backtest used."
+    },
+    {
+      "id": "85486005",
+      "type": "how-it-works",
+      "text": "What the flags do: src/argus/pilot.py consider and src/argus/runner.py _day_guard",
+      "sources": [
+        {
+          "kind": "plan",
+          "id": "6f96856d",
+          "version": 1,
+          "pointer": "closing note"
+        }
+      ],
+      "createdAt": "2026-12-22T15:00:43.997Z",
+      "updatedAt": "2026-12-22T15:00:43.997Z",
+      "approvedBy": "aidan@customapp.co.za",
+      "status": "approved",
+      "references": [
+        "control/decision-log.md"
+      ]
     },
     {
       "id": "86040ede",
@@ -4296,6 +4417,26 @@
       "staleBy": "src/argus/runner.py"
     },
     {
+      "id": "d2d2074f",
+      "type": "how-it-works",
+      "text": "Decision-log entry: control/decision-log.md, 2026-12-22 learn mode entry",
+      "sources": [
+        {
+          "kind": "plan",
+          "id": "6f96856d",
+          "version": 1,
+          "pointer": "closing note"
+        }
+      ],
+      "createdAt": "2026-12-22T15:00:43.997Z",
+      "updatedAt": "2026-12-22T15:00:43.997Z",
+      "approvedBy": "aidan@customapp.co.za",
+      "status": "approved",
+      "references": [
+        "control/decision-log.md"
+      ]
+    },
+    {
       "id": "d2e1a04f",
       "type": "decision",
       "text": "bands_enabled stays off",
@@ -4388,6 +4529,27 @@
       ],
       "staleSince": "2026-11-02T09:49:52.555Z",
       "staleBy": "control/decision-log.md"
+    },
+    {
+      "id": "d4e2699a",
+      "type": "decision",
+      "text": "Leave scout_enabled false",
+      "sources": [
+        {
+          "kind": "plan",
+          "id": "6f96856d",
+          "version": 1,
+          "pointer": "closing note"
+        }
+      ],
+      "createdAt": "2026-12-22T15:00:43.997Z",
+      "updatedAt": "2026-12-22T15:00:43.997Z",
+      "approvedBy": "aidan@customapp.co.za",
+      "status": "approved",
+      "references": [
+        "control/decision-log.md"
+      ],
+      "reason": "that would trade below the 0.65 money bar, which was not asked for"
     },
     {
       "id": "d5c55c85",
@@ -5518,6 +5680,21 @@
       "source": {
         "kind": "plan",
         "id": "bd7b11c4",
+        "version": 1,
+        "pointer": "closing note"
+      }
+    },
+    {
+      "key": "open:50404602",
+      "text": "Whether learn mode should stay on once a probation trade has actually opened and closed; only a person can weigh that against the 2 hour cooldown behaviour",
+      "kind": "open",
+      "entryId": "50404602",
+      "askedAt": "2026-12-22T15:00:43.997Z",
+      "updatedAt": "2026-12-22T15:00:43.997Z",
+      "status": "open",
+      "source": {
+        "kind": "plan",
+        "id": "6f96856d",
         "version": 1,
         "pointer": "closing note"
       }
