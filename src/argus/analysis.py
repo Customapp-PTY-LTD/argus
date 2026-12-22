@@ -13,9 +13,12 @@ history accumulating here is exactly what Stage 3 will measure and what
 Stage 6's offline retraining will tune.
 """
 
+import dataclasses
 import datetime
 import json
+import math
 
+from . import bands, vix
 from .storage.supabase_client import SupabaseClient, SupabaseError
 
 # Fallbacks — the live values come from the brain_settings row, which the
@@ -28,9 +31,14 @@ DEFAULTS = {
     "w_rsi": 0.25,
     "w_momentum": 0.25,
     "w_structure": 0.25,      # support/resistance/breakout reading
+    "bands_level": 1,         # band-fade ruleset (bands.LEVELS); a missing column reads as 1
 }
 FLIP_DELTA = 0.30             # ...unless the score moves this much or flips sign
 MIN_BARS = 60
+# Bars the band-fade reads: the band window plus the trailing band-width
+# median bands.detect uses, so live flatness is judged against the same
+# history the backtest used (120 bars would shrink that median to ~100).
+BANDS_LOOKBACK_BARS = bands.TRAILING_BARS + bands.N
 
 # ── Strategy 2: trend-filtered RSI pullback (Elder) ──
 # Buy a hard RSI dip while the trend is clearly up; short a hard RSI spike
@@ -63,6 +71,59 @@ def _parse_ts(value: str) -> datetime.datetime:
 
 def _clamp(v: float, lo: float = -1.0, hi: float = 1.0) -> float:
     return max(lo, min(hi, v))
+
+
+def resample_ohlc(rows: list, minutes: int,
+                  now: datetime.datetime | None = None) -> list:
+    """Candle rows -> OHLC bars on `minutes` wall-clock boundaries.
+
+    `rows` are market_candles dicts (`time` ISO string or datetime, plus
+    open/high/low/close), oldest first. Open is the first row of a bucket,
+    high the max, low the min, close the last. A bar is stamped with its
+    bucket start, tz-aware UTC. Pure: no database, no clock.
+
+    With `now`, the last bucket is dropped when it is still forming (its end
+    is after `now`), so a live caller only ever sees completed bars. With
+    `now=None` nothing is dropped - the form for backtests over history."""
+    utc = datetime.timezone.utc
+    span = max(1, int(minutes))
+    buckets: dict = {}
+    for r in rows:
+        t = r["time"]
+        if isinstance(t, str):
+            t = _parse_ts(t)
+        t = t.replace(tzinfo=utc) if t.tzinfo is None else t.astimezone(utc)
+        epoch_min = int(t.timestamp() // 60)
+        key = epoch_min - epoch_min % span
+        o, h, l, c = (float(r["open"]), float(r["high"]),
+                      float(r["low"]), float(r["close"]))
+        bar = buckets.get(key)
+        if bar is None:
+            buckets[key] = [o, h, l, c]
+        else:
+            bar[1] = max(bar[1], h)
+            bar[2] = min(bar[2], l)
+            bar[3] = c
+    keys = sorted(buckets)
+    if now is not None and keys:
+        end = datetime.datetime.fromtimestamp((keys[-1] + span) * 60, utc)
+        if end > now:
+            keys.pop()
+    return [{"time": datetime.datetime.fromtimestamp(k * 60, utc),
+             "open": buckets[k][0], "high": buckets[k][1],
+             "low": buckets[k][2], "close": buckets[k][3]} for k in keys]
+
+
+def _plain(value):
+    """A JSON-safe copy of one value for a signals.raw column."""
+    if isinstance(value, datetime.datetime):
+        return value.isoformat()
+    if isinstance(value, (bool, int, float, str)) or value is None:
+        return value
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return str(value)
 
 
 def ema(values: list, period: int) -> float:
@@ -318,6 +379,107 @@ class TrendAnalyzer:
         signal_id = inserted[0].get("id") if isinstance(inserted, list) and inserted else None
         return {"id": signal_id, "symbol": symbol, "score": score,
                 "summary": summary, "indicators": ind}
+
+    def maybe_emit_bands(self, symbol: str, level: int | None = None) -> dict | None:
+        """Strategy 3's voice: a Bollinger band fade. When the last completed
+        bar closes outside the band in a flat range (bands.detect), record a
+        'bands' signal that fades the move back toward the mid-line.
+
+        The rule is ported from an external "Index 15-Minute Bands" tool
+        (reviewed 2026-11-08). Its score is declared, not fitted, and no edge
+        is claimed for it: the backtest and the graded signal record are what
+        say whether it earns its place. The runner only calls this when
+        risk_settings.bands_enabled is on; a missing column reads as off.
+
+        Bars are the continuous 1m stream resampled to the configured
+        analysis timeframe, completed bars only. Some levels stand aside
+        when the volatility index is not calm (bands.LEVELS[level].vix_gate);
+        an unknown regime never blocks. Cooldown is per source, so a
+        'technical' or 'pullback' row does not mute this voice. Writes a
+        signals row only: no brain_state, no trade."""
+        cfg = self._settings()
+        if level is None:
+            level = int(cfg.get("bands_level") or 1)
+        try:
+            ruleset = bands.LEVELS[level]
+        except (KeyError, IndexError):
+            print(f"  bands: unknown level {level!r} - standing aside")
+            return None
+
+        tf_min = self._timeframe_minutes()
+        # select_all for the same reason as _closes: the 1m rows needed can
+        # exceed PostgREST's 1000-row response ceiling.
+        rows = self._supabase.select_all(
+            "market_candles",
+            {"symbol": symbol, "timeframe": "1m"},
+            "time,open,high,low,close", order="time.desc",
+            limit=BANDS_LOOKBACK_BARS * tf_min) or []
+        bars = resample_ohlc(list(reversed(rows)), tf_min, now=_utc_now())
+        if len(bars) < MIN_BARS:
+            return None
+
+        setup = bands.detect(bars, level)
+        if setup is None:
+            return None
+
+        try:
+            regime = vix.regime(self._supabase, symbol)
+        except Exception:
+            regime = None
+        calm = regime["calm"] if regime else None
+        if ruleset.vix_gate and calm is False:
+            return None
+
+        # At least one bar: detect() judges only the last completed bar, which
+        # stays the same for tf_min minutes, so a shorter window would re-emit
+        # the same setup (and double-count it in the graded record).
+        cooldown_start = _utc_now() - datetime.timedelta(
+            minutes=max(cfg["cooldown_minutes"], tf_min))
+        recent = self._supabase.select(
+            "signals",
+            {"source": "bands",
+             "instruments": "cs.{%s}" % symbol,
+             "at": f"gte.{cooldown_start.isoformat()}"},
+            "id", limit=1) or []
+        if recent:
+            return None
+
+        score = float(bands.score(setup, calm))
+        long_side = setup.side > 0
+        tf_label = "1h" if tf_min == 60 else f"{tf_min}m"
+        if setup.extreme:   # %B crossed 0.1 / 0.9 without a close outside the band
+            where = (f"close at the {'lower' if long_side else 'upper'} "
+                     f"edge of the {bands.K:g}-sigma band")
+        else:
+            where = (f"close {'below' if long_side else 'above'} "
+                     f"the {bands.K:g}-sigma band")
+        # The loosest level has no flatness test, so it must not claim one.
+        flat = "" if math.isinf(ruleset.bw_mult) else " in a flat range"
+        vix_note = ("VIX calm" if calm else "VIX elevated") if calm is not None \
+            else "VIX unknown"
+        summary = (f"{symbol} {tf_label} band fade: {where}{flat} "
+                   f"(%B {float(setup.pct_b):.2f}) - fading "
+                   f"{'long' if long_side else 'short'} toward "
+                   f"{float(setup.mid):.1f} - {vix_note}")
+
+        raw = {k: _plain(v) for k, v in dataclasses.asdict(setup).items()}
+        raw["lowest_level"] = raw.pop("level")   # lowest level that admits the bar
+        raw["regime"] = {k: _plain(v) for k, v in regime.items()} if regime else None
+        raw["level"] = level                     # the level this run is configured for
+
+        inserted = self._supabase.insert("signals", {
+            "source": "bands",
+            "kind": "technical",
+            "headline": summary,
+            "instruments": [symbol],
+            "score": score,
+            "horizon_minutes": int(cfg["horizon_minutes"]),
+            "raw": raw,
+        })
+        print(f"  signal (bands): {summary}")
+        signal_id = inserted[0].get("id") if isinstance(inserted, list) and inserted else None
+        return {"id": signal_id, "symbol": symbol, "score": score,
+                "summary": summary, "indicators": raw}
 
     # Self-calibration bounds: confidence is earned and lost in small steps.
     SELF_TUNE_MIN_GRADED = 10
